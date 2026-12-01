@@ -28,9 +28,10 @@ router.get('/sales', authenticate, requireBusiness, requirePermission('sales.vie
       where += ' AND s.sale_status = ?';
       params.push(sale_status);
     }
-    if (search.trim()) {
+    const searchTerm = String(search || '').trim();
+    if (searchTerm) {
       where += ' AND (s.reference_number LIKE ? OR c.full_name LIKE ?)';
-      const t = `%${search.trim()}%`;
+      const t = `%${searchTerm}%`;
       params.push(t, t);
     }
 
@@ -326,12 +327,6 @@ router.post(
         );
       }
 
-      emitToBusiness(req.businessId, 'sale:created', {
-        saleId: outcome.saleId,
-        reference_number: outcome.reference_number,
-        total_amount: outcome.receipt.total_amount,
-      });
-
       await logAudit({
         businessId: req.businessId,
         branchId: req.branchId,
@@ -340,6 +335,12 @@ router.post(
         entityType: 'sale',
         entityId: outcome.saleId,
         changes: { total: outcome.receipt.total_amount, payment_status: outcome.receipt.payment_status },
+      });
+
+      emitToBusiness(req.businessId, 'sale:created', {
+        saleId: outcome.saleId,
+        reference_number: outcome.reference_number,
+        total_amount: outcome.receipt.total_amount,
       });
 
       res.status(201).json(outcome);
@@ -403,6 +404,13 @@ router.post(
         entityType: 'sale',
         entityId: req.params.id,
         changes: { amount: payAmt, payment_method },
+      });
+
+      emitToBusiness(req.businessId, 'sale:updated', {
+        saleId: req.params.id,
+        type: 'payment',
+        amount: payAmt,
+        payment_status: updated?.payment_status,
       });
 
       res.json({ message: 'Payment recorded', ...updated });
@@ -472,6 +480,12 @@ router.post(
         entityType: 'sale',
         entityId: req.params.id,
         changes: { reason, restock_items },
+      });
+
+      emitToBusiness(req.businessId, 'sale:updated', {
+        saleId: req.params.id,
+        type: 'refund',
+        restock_items: Boolean(restock_items),
       });
 
       res.json({ message: 'Sale refunded and logged cleanly' });

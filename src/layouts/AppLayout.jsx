@@ -43,19 +43,10 @@ import { api } from '../services/api.js';
 import { prefetchRoute } from '../utils/routePrefetch.js';
 import { useExpandableList } from '../utils/listOrder.js';
 import ViewMoreFooter from '../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../components/DataSkeleton.jsx';
 
 function WorkspaceContentSkeleton() {
-  return (
-    <div className="space-y-4 animate-pulse" aria-busy="true">
-      <div className="h-7 w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[1, 2, 3, 4].map((n) => (
-          <div key={n} className="h-24 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800" />
-        ))}
-      </div>
-      <div className="h-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800" />
-    </div>
-  );
+  return <DataSkeleton variant="dashboard" />;
 }
 
 export default function AppLayout() {
@@ -333,6 +324,7 @@ export default function AppLayout() {
             <div className="pt-3 mt-2 border-t border-slate-800">
               <NavLink
                 to="/app/admin"
+                title="Platform Super Admin Control Center (PSACC)"
                 onMouseEnter={() => prefetchRoute('/app/admin')}
                 onFocus={() => prefetchRoute('/app/admin')}
                 onClick={() => setSidebarOpen(false)}
@@ -374,8 +366,8 @@ export default function AppLayout() {
             <LogOut className="w-4 h-4 auth-btn-icon shrink-0" aria-hidden="true" />
             <span>{t('nav.signOut')}</span>
           </button>
-          <div className="px-3 text-[11px] text-slate-500">
-            {t('common.developedBy')} <span className="font-semibold text-slate-400">softworld</span>
+          <div className="px-3 text-center text-[11px] text-slate-500">
+            {t('common.developedBy')} <span className="font-semibold tracking-wide text-slate-300">SOFTWORLD</span>
           </div>
         </div>
       </aside>
@@ -512,7 +504,10 @@ export default function AppLayout() {
             >
               <div className="text-right">
                 <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-tight">{user?.full_name}</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+                <div
+                  className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight"
+                  title={!workspace?.membership?.role_name && user?.is_platform_admin ? 'Platform Super Admin (PSA)' : undefined}
+                >
                   {workspace?.membership?.role_name || (user?.is_platform_admin ? t('nav.superAdminRole') : t('nav.member'))}
                 </div>
               </div>

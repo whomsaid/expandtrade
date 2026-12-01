@@ -159,7 +159,7 @@ const ROUTE_SEO = [
   },
   {
     match: (p) => p.startsWith('/app/pos'),
-    title: 'Point of Sale | BizTrade Africa',
+    title: 'POS (Point of Sale) | BizTrade Africa',
     description: 'Fast checkout, barcode lookup, receipts, and branch-aware stock updates.',
     indexable: false,
   },
@@ -231,7 +231,7 @@ const ROUTE_SEO = [
   },
   {
     match: (p) => p.startsWith('/app/admin'),
-    title: 'Super Admin Control | BizTrade Africa',
+    title: 'PSACC — Platform Super Admin Control Center | BizTrade Africa',
     description: 'Platform governance, business registration, QA monitoring, and system configuration.',
     indexable: false,
   },

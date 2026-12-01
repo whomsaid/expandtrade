@@ -107,12 +107,8 @@
     <script>
       (function () {
         try {
-          var pref = localStorage.getItem('biztrade_theme') || localStorage.getItem('bizflow_theme') || 'system';
-          var isDark =
-            pref === 'dark' ||
-            (pref === 'system' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var pref = localStorage.getItem('biztrade_theme') || localStorage.getItem('bizflow_theme');
+          var isDark = pref === 'dark';
           document.documentElement.classList.toggle('dark', isDark);
           document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
         } catch (e) {}

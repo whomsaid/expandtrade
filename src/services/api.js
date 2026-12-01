@@ -125,8 +125,10 @@ api.interceptors.request.use((config) => {
   config.headers = config.headers || {};
   if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
     delete config.headers['Content-Type'];
-    // Never enforce an arbitrary timeout on file or chunked video uploads
-    config.timeout = 0;
+    // Keep no arbitrary timeout for standard/full uploads, while allowing finite per-chunk timeouts
+    if (config.noTimeout || config.timeout === undefined || config.timeout === 30_000) {
+      config.timeout = 0;
+    }
   } else if (config.noTimeout) {
     config.timeout = 0;
   }
@@ -169,6 +171,22 @@ function sanitizeFriendlyError(rawMessage, status, hasBackendMessage, { isTimeou
     !text ||
     /^Request failed with status code \d+/i.test(text) ||
     /(SQLITE_|ER_[A-Z0-9_]+|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|SyntaxError|TypeError|ReferenceError|SELECT\s+.*FROM|INSERT\s+INTO|UPDATE\s+.*SET)/i.test(text);
+
+  if (status === 413 && !hasBackendMessage) {
+    return i18n.t('common.payloadTooLarge', {
+      defaultValue: 'The uploaded payload exceeded the server limit. Please retry or use a smaller file.',
+    });
+  }
+  if (status === 429 && !hasBackendMessage) {
+    return i18n.t('common.rateLimited', {
+      defaultValue: 'Too many requests were sent at once. Please wait a moment and try again.',
+    });
+  }
+  if ((status === 502 || status === 503 || status === 504) && !hasBackendMessage) {
+    return i18n.t('common.gatewayInterrupted', {
+      defaultValue: 'The server connection was temporarily interrupted. Please try again to resume.',
+    });
+  }
 
   if (looksTechnical || (status >= 500 && !hasBackendMessage)) {
     return i18n.t('common.serverErrorFriendly', {

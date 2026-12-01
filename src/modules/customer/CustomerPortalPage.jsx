@@ -31,6 +31,7 @@ import ThemeSelector from '../../components/ThemeSelector.jsx';
 import UserAvatar from '../../components/UserAvatar.jsx';
 import VideoAdPlayer from '../../components/VideoAdPlayer.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { api } from '../../services/api.js';
 import { formatDate, formatDateTime, formatMoney } from '../../utils/format.js';
 import { sortNewestFirst, useExpandableList } from '../../utils/listOrder.js';
@@ -81,6 +82,7 @@ export default function CustomerPortalPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingAccount, setLoadingAccount] = useState(true);
   const [dirError, setDirError] = useState('');
   const [savingAction, setSavingAction] = useState('');
   const [error, setError] = useState('');
@@ -100,15 +102,18 @@ export default function CustomerPortalPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const loadAccountPortalData = useCallback(async () => {
+  const loadAccountPortalData = useCallback(async (signal) => {
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
+    setLoadingAccount(true);
     try {
       const [oRes, aRes, rRes, pRes, hRes] = await Promise.all([
-        api.get('/customer/orders'),
-        api.get('/customer/applications'),
-        api.get('/customer/receipts'),
-        api.get('/customer/profile'),
-        api.get('/customer/history'),
+        api.get('/customer/orders', { signal: reqSignal }),
+        api.get('/customer/applications', { signal: reqSignal }),
+        api.get('/customer/receipts', { signal: reqSignal }),
+        api.get('/customer/profile', { signal: reqSignal }),
+        api.get('/customer/history', { signal: reqSignal }),
       ]);
+      if (reqSignal?.aborted) return;
       setOrders(oRes.data.orders || []);
       setApplications(aRes.data.applications || []);
       setReceipts(rRes.data.receipts || []);
@@ -128,7 +133,13 @@ export default function CustomerPortalPage() {
         });
       }
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) {
+        setError(err.message);
+      }
+    } finally {
+      if (!reqSignal?.aborted) {
+        setLoadingAccount(false);
+      }
     }
   }, [user?.bio, user?.location, user?.whatsapp_available]);
 
@@ -168,7 +179,9 @@ export default function CustomerPortalPage() {
   }, [loadAccountPortalData, loadPublicDirectory]);
 
   useEffect(() => {
-    loadAccountPortalData();
+    const controller = new AbortController();
+    loadAccountPortalData(controller.signal);
+    return () => controller.abort();
   }, [loadAccountPortalData]);
 
   useEffect(() => {
@@ -603,14 +616,14 @@ export default function CustomerPortalPage() {
                 <span>{dirError}</span>
                 <button
                   type="button"
-                  onClick={loadPublicDirectory}
+                  onClick={() => loadPublicDirectory()}
                   className="px-3 py-1.5 font-semibold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0"
                 >
                   {t('common.retry')}
                 </button>
               </div>
             ) : loading ? (
-              <div className="text-xs text-slate-500 dark:text-slate-400 py-8">{t('customerPortal.loadingBusinesses')}</div>
+              <DataSkeleton variant="cards" count={6} columns={3} />
             ) : businesses.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-10 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
                 {t('customerPortal.noBusinessesMatch')}
@@ -676,7 +689,9 @@ export default function CustomerPortalPage() {
 
         {tab === 'orders' && (
           <div className="space-y-4">
-            {orders.length === 0 ? (
+            {loadingAccount && orders.length === 0 ? (
+              <DataSkeleton variant="list" count={4} />
+            ) : orders.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-10 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
                 <p className="text-xs text-slate-500 dark:text-slate-400">{t('customerPortal.noOrders')}</p>
                 <button
@@ -757,7 +772,9 @@ export default function CustomerPortalPage() {
               </Link>
             </div>
 
-            {applications.length === 0 ? (
+            {loadingAccount && applications.length === 0 ? (
+              <DataSkeleton variant="list" count={4} />
+            ) : applications.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 p-10 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
                 <Briefcase className="w-8 h-8 text-slate-400 mx-auto" />
                 <p className="text-xs text-slate-500 dark:text-slate-400">{t('customerPortal.noApps')}</p>
@@ -858,49 +875,53 @@ export default function CustomerPortalPage() {
         )}
 
         {tab === 'receipts' && (
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">{t('customerPortal.colReceiptNum')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('customerPortal.colBusiness')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('customerPortal.colSaleRef')}</th>
-                    <th className="py-3 px-4 font-semibold text-right">{t('customerPortal.colTotal')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('customerPortal.colPayment')}</th>
-                    <th className="py-3 px-4 font-semibold text-right">{t('customerPortal.colDate')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {receiptsBox.totalCount === 0 ? (
+          loadingAccount && receiptsBox.totalCount === 0 ? (
+            <DataSkeleton variant="table" rows={5} cols={6} showFooter />
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                     <tr>
-                      <td colSpan={6} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
-                        {t('customerPortal.noReceipts')}
-                      </td>
+                      <th className="py-3 px-4 font-semibold">{t('customerPortal.colReceiptNum')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('customerPortal.colBusiness')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('customerPortal.colSaleRef')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('customerPortal.colTotal')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('customerPortal.colPayment')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('customerPortal.colDate')}</th>
                     </tr>
-                  ) : (
-                    receiptsBox.visibleItems.map((r) => (
-                      <tr key={r.id}>
-                        <td className="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">{r.receipt_number}</td>
-                        <td className="py-3 px-4 text-slate-800 dark:text-slate-200">{r.business_name}</td>
-                        <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">{r.reference_number}</td>
-                        <td className="py-3 px-4 text-right font-semibold tabular-nums">{formatMoney(r.total_amount, r.currency_code)}</td>
-                        <td className="py-3 px-4"><StatusBadge status={r.payment_status} /></td>
-                        <td className="py-3 px-4 text-right text-slate-500 dark:text-slate-400 tabular-nums">{formatDateTime(r.sale_date)}</td>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {receiptsBox.totalCount === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
+                          {t('customerPortal.noReceipts')}
+                        </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      receiptsBox.visibleItems.map((r) => (
+                        <tr key={r.id}>
+                          <td className="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">{r.receipt_number}</td>
+                          <td className="py-3 px-4 text-slate-800 dark:text-slate-200">{r.business_name}</td>
+                          <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">{r.reference_number}</td>
+                          <td className="py-3 px-4 text-right font-semibold tabular-nums">{formatMoney(r.total_amount, r.currency_code)}</td>
+                          <td className="py-3 px-4"><StatusBadge status={r.payment_status} /></td>
+                          <td className="py-3 px-4 text-right text-slate-500 dark:text-slate-400 tabular-nums">{formatDateTime(r.sale_date)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <ViewMoreFooter
+                totalCount={receiptsBox.totalCount}
+                visibleCount={receiptsBox.visibleCount}
+                initialLimit={5}
+                expanded={receiptsBox.expanded}
+                onToggle={receiptsBox.toggleExpanded}
+              />
             </div>
-            <ViewMoreFooter
-              totalCount={receiptsBox.totalCount}
-              visibleCount={receiptsBox.visibleCount}
-              initialLimit={5}
-              expanded={receiptsBox.expanded}
-              onToggle={receiptsBox.toggleExpanded}
-            />
-          </div>
+          )
         )}
 
         {tab === 'profile' && (
@@ -1238,7 +1259,9 @@ export default function CustomerPortalPage() {
             </div>
 
             {loadingAppDetail ? (
-              <div className="p-10 text-center text-slate-500">{t('customerPortal.loadingAppDetail')}</div>
+              <div className="p-6">
+                <DataSkeleton variant="detail" label={t('customerPortal.loadingAppDetail')} />
+              </div>
             ) : selectedAppDetail && (
               <div className="flex-1 overflow-y-auto p-6 space-y-5">
                 {modalInterviewsBox.totalCount > 0 && (

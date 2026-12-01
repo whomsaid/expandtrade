@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 const ROLE_OPTIONS = [
   { id: 'business_advisor', labelKey: 'ai.roleBusinessAdvisor' },
@@ -95,14 +96,18 @@ export default function AiAssistantPage() {
     if (!overrideText) setPrompt('');
 
     try {
-      const { data } = await api.post('/ai/chat', {
-        message: text,
-        history: historySnapshot,
-        rolePreset,
-        customSystemInstruction: customInstruction.trim() || undefined,
-        model: useSearch ? 'gemini-4-hydrogen' : model,
-        useSearch,
-      });
+      const { data } = await api.post(
+        '/ai/chat',
+        {
+          message: text,
+          history: historySnapshot,
+          rolePreset,
+          customSystemInstruction: customInstruction.trim() || undefined,
+          model: useSearch ? 'gemini-4-hydrogen' : model,
+          useSearch,
+        },
+        { timeout: 60_000 }
+      );
 
       setMessages((prev) => [
         ...prev,
@@ -116,6 +121,8 @@ export default function AiAssistantPage() {
         },
       ]);
     } catch (err) {
+      setMessages((prev) => prev.slice(0, -1));
+      if (!overrideText) setPrompt(text);
       setChatError(err.message);
     } finally {
       setChatLoading(false);
@@ -130,7 +137,7 @@ export default function AiAssistantPage() {
     setSearchError('');
     setSearchLoading(true);
     try {
-      const { data } = await api.post('/ai/search', { query: q });
+      const { data } = await api.post('/ai/search', { query: q }, { timeout: 60_000 });
       setSearchResult(data);
     } catch (err) {
       setSearchError(err.message);
@@ -448,9 +455,7 @@ export default function AiAssistantPage() {
           )}
 
           {searchLoading && (
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-              {t('ai.analyzing')}
-            </div>
+            <DataSkeleton variant="detail" label={t('ai.analyzing')} />
           )}
 
           {searchResult && !searchLoading && (

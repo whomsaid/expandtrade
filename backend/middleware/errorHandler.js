@@ -83,7 +83,7 @@ export function errorHandler(err, req, res, _next) {
     cleanupMulterFiles(req);
   }
 
-  if (status >= 500) {
+  if (status >= 500 && !err.expose) {
     console.error('[API Error]', err);
     import('../services/monitoringService.js')
       .then(({ recordMonitoringEvent }) =>
@@ -98,7 +98,7 @@ export function errorHandler(err, req, res, _next) {
       .catch(() => {});
   }
   res.status(status).json({
-    error: status >= 500 && status !== 503 ? 'Something went wrong on our end. Please try again shortly.' : message,
+    error: status >= 500 && status !== 503 && !err.expose ? 'Something went wrong on our end. Please try again shortly.' : message,
     ...(code ? { code } : {}),
   });
 }

@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_platform_admin INTEGER NOT NULL DEFAULT 0,
   two_factor_enabled INTEGER NOT NULL DEFAULT 0,
   preferred_language TEXT NOT NULL DEFAULT 'en',
-  theme_preference TEXT NOT NULL DEFAULT 'system',
+  theme_preference TEXT NOT NULL DEFAULT 'light',
   last_login_at TEXT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -813,7 +813,7 @@ CREATE TABLE IF NOT EXISTS contact_inquiries (
 
 CREATE TABLE IF NOT EXISTS business_videos (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  business_id INTEGER NOT NULL,
+  business_id INTEGER NULL,
   created_by_user_id INTEGER NOT NULL,
   product_id INTEGER NULL,
   title TEXT NOT NULL,
@@ -1193,7 +1193,7 @@ CREATE TABLE IF NOT EXISTS payroll_due_alerts (
 
 CREATE TABLE IF NOT EXISTS video_upload_sessions (
   upload_id TEXT PRIMARY KEY,
-  business_id INTEGER NOT NULL,
+  business_id INTEGER NULL,
   user_id INTEGER NOT NULL,
   editing_video_id INTEGER NULL,
   product_id INTEGER NULL,
@@ -1296,7 +1296,7 @@ async function ensureMySqlSchemaAndIndexes(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS video_upload_sessions (
       upload_id VARCHAR(64) PRIMARY KEY,
-      business_id INT NOT NULL,
+      business_id INT NULL,
       user_id INT NOT NULL,
       editing_video_id INT NULL,
       product_id INT NULL,
@@ -1473,6 +1473,16 @@ async function ensureMySqlSchemaAndIndexes(pool) {
       // Ignore if table not present yet in external schema
     }
   }
+  for (const alterSql of [
+    'ALTER TABLE business_videos MODIFY COLUMN business_id INT NULL',
+    'ALTER TABLE video_upload_sessions MODIFY COLUMN business_id INT NULL',
+  ]) {
+    try {
+      await pool.query(alterSql);
+    } catch {
+      // Ignore if already nullable or external privileges restrict alter
+    }
+  }
 }
 
 const SHARED_INDEXES_SQL = `
@@ -1538,7 +1548,7 @@ export function buildPostgresSchemaSql() {
   const extraAlterStatements = `
     ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS preferred_language TEXT NOT NULL DEFAULT 'en';
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS theme_preference TEXT NOT NULL DEFAULT 'system';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS theme_preference TEXT NOT NULL DEFAULT 'light';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS whatsapp_available INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NULL;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS location TEXT NULL;
@@ -1559,6 +1569,8 @@ export function buildPostgresSchemaSql() {
     ALTER TABLE otp_tokens ADD COLUMN IF NOT EXISTS destination_masked TEXT NULL;
     ALTER TABLE otp_tokens ADD COLUMN IF NOT EXISTS provider_message_id TEXT NULL;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TEXT NULL;
+    ALTER TABLE business_videos ALTER COLUMN business_id DROP NOT NULL;
+    ALTER TABLE video_upload_sessions ALTER COLUMN business_id DROP NOT NULL;
   `;
 
   return `${base}\n${extraAlterStatements}\n${SHARED_INDEXES_SQL}`;
@@ -1656,7 +1668,8 @@ export async function initDatabase() {
   };
   ensureColumn('users', 'must_change_password', 'must_change_password INTEGER NOT NULL DEFAULT 0');
   ensureColumn('users', 'preferred_language', "preferred_language TEXT NOT NULL DEFAULT 'en'");
-  ensureColumn('users', 'theme_preference', "theme_preference TEXT NOT NULL DEFAULT 'system'");
+  ensureColumn('users', 'theme_preference', "theme_preference TEXT NOT NULL DEFAULT 'light'");
+  sqliteDb.exec("UPDATE users SET theme_preference = 'light' WHERE theme_preference = 'system' OR theme_preference IS NULL");
   ensureColumn('users', 'whatsapp_available', 'whatsapp_available INTEGER NOT NULL DEFAULT 0');
   ensureColumn('users', 'bio', 'bio TEXT NULL');
   ensureColumn('users', 'location', 'location TEXT NULL');
@@ -1677,6 +1690,90 @@ export async function initDatabase() {
   ensureColumn('otp_tokens', 'destination_masked', 'destination_masked TEXT NULL');
   ensureColumn('otp_tokens', 'provider_message_id', 'provider_message_id TEXT NULL');
   ensureColumn('messages', 'read_at', 'read_at TEXT NULL');
+
+  const needsNullableBizVideo = sqliteDb
+    .prepare('PRAGMA table_info(business_videos)')
+    .all()
+    .some((c) => c.name === 'business_id' && c.notnull === 1);
+  if (needsNullableBizVideo) {
+    sqliteDb.exec(`
+      PRAGMA foreign_keys = OFF;
+      BEGIN IMMEDIATE;
+      CREATE TABLE business_videos_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        business_id INTEGER NULL,
+        created_by_user_id INTEGER NOT NULL,
+        product_id INTEGER NULL,
+        title TEXT NOT NULL,
+        description TEXT NULL,
+        video_path TEXT NOT NULL,
+        video_mime_type TEXT NOT NULL,
+        file_size_bytes INTEGER NOT NULL DEFAULT 0,
+        thumbnail_url TEXT NULL,
+        is_published INTEGER NOT NULL DEFAULT 0,
+        published_at TEXT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,
+        FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
+      );
+      INSERT INTO business_videos_new
+        (id, business_id, created_by_user_id, product_id, title, description, video_path, video_mime_type, file_size_bytes, thumbnail_url, is_published, published_at, created_at, updated_at)
+      SELECT id, business_id, created_by_user_id, product_id, title, description, video_path, video_mime_type, file_size_bytes, thumbnail_url, is_published, published_at, created_at, updated_at
+      FROM business_videos;
+      DROP TABLE business_videos;
+      ALTER TABLE business_videos_new RENAME TO business_videos;
+      COMMIT;
+      PRAGMA foreign_keys = ON;
+    `);
+  }
+
+  const needsNullableVideoSession = sqliteDb
+    .prepare('PRAGMA table_info(video_upload_sessions)')
+    .all()
+    .some((c) => c.name === 'business_id' && c.notnull === 1);
+  if (needsNullableVideoSession) {
+    sqliteDb.exec(`
+      PRAGMA foreign_keys = OFF;
+      BEGIN IMMEDIATE;
+      CREATE TABLE video_upload_sessions_new (
+        upload_id TEXT PRIMARY KEY,
+        business_id INTEGER NULL,
+        user_id INTEGER NOT NULL,
+        editing_video_id INTEGER NULL,
+        product_id INTEGER NULL,
+        title TEXT NOT NULL,
+        description TEXT NULL,
+        is_published INTEGER NOT NULL DEFAULT 0,
+        original_filename TEXT NOT NULL,
+        video_mime_type TEXT NOT NULL DEFAULT 'video/mp4',
+        total_size_bytes INTEGER NOT NULL,
+        chunk_size_bytes INTEGER NOT NULL,
+        total_chunks INTEGER NOT NULL,
+        uploaded_chunks_json TEXT NOT NULL DEFAULT '[]',
+        thumbnail_url TEXT NULL,
+        temp_dir TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'uploading',
+        job_id TEXT NULL,
+        video_id INTEGER NULL,
+        error_message TEXT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+      INSERT INTO video_upload_sessions_new
+        (upload_id, business_id, user_id, editing_video_id, product_id, title, description, is_published, original_filename, video_mime_type, total_size_bytes, chunk_size_bytes, total_chunks, uploaded_chunks_json, thumbnail_url, temp_dir, status, job_id, video_id, error_message, created_at, updated_at)
+      SELECT upload_id, business_id, user_id, editing_video_id, product_id, title, description, is_published, original_filename, video_mime_type, total_size_bytes, chunk_size_bytes, total_chunks, uploaded_chunks_json, thumbnail_url, temp_dir, status, job_id, video_id, error_message, created_at, updated_at
+      FROM video_upload_sessions;
+      DROP TABLE video_upload_sessions;
+      ALTER TABLE video_upload_sessions_new RENAME TO video_upload_sessions;
+      COMMIT;
+      PRAGMA foreign_keys = ON;
+    `);
+  }
+
   sqliteDb.exec(SHARED_INDEXES_SQL);
   activeDialect = 'sqlite';
   console.log('[DB] Connected to persistent SQLite database at', dbPath);

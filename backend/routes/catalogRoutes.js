@@ -157,9 +157,10 @@ router.get('/products', authenticate, requireBusiness, requirePermission('produc
       where += ' AND p.category_id = ?';
       params.push(Number(category_id));
     }
-    if (search.trim()) {
+    const searchTerm = String(search || '').trim();
+    if (searchTerm) {
       where += ' AND (p.name LIKE ? OR p.sku LIKE ? OR p.barcode LIKE ?)';
-      const term = `%${search.trim()}%`;
+      const term = `%${searchTerm}%`;
       params.push(term, term, term);
     }
 

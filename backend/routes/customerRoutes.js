@@ -4,7 +4,7 @@ import { body } from 'express-validator';
 import { execute, query, queryOne, roundMoney, transaction } from '../config/db.js';
 import { authenticate, requireProfileImage } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/errorHandler.js';
-import { logAudit, notifyBusinessManagers } from '../services/auditService.js';
+import { emitToBusiness, logAudit, notifyBusinessManagers } from '../services/auditService.js';
 import { getCached, invalidatePrefix, setCached } from '../services/cacheService.js';
 import { sendMail } from '../services/mailService.js';
 
@@ -531,6 +531,13 @@ router.post(
         entityId: outcome.orderId,
         changes: { orderNumber: outcome.orderNumber, total: outcome.total },
         ipAddress: req.ip,
+      });
+
+      emitToBusiness(business.id, 'order:updated', {
+        orderId: outcome.orderId,
+        order_number: outcome.orderNumber,
+        status: 'pending',
+        total: outcome.total,
       });
 
       const created = await queryOne('SELECT * FROM orders WHERE id = ?', [outcome.orderId]);

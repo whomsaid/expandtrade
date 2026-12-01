@@ -5,6 +5,7 @@ import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatMoney, getPaymentMethodLabel } from '../../utils/format.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { useExpandableList } from '../../utils/listOrder.js';
 
 export default function ReportsPage() {
@@ -14,17 +15,25 @@ export default function ReportsPage() {
   const [error, setError] = useState('');
   const [exportJob, setExportJob] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadReports = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadReports = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     setError('');
     try {
-      const { data } = await api.get('/reports/analytics');
+      const reqConfig = signal instanceof AbortSignal ? { signal } : undefined;
+      const { data } = await api.get('/reports/analytics', reqConfig);
       setAnalytics(data);
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId]);
 
@@ -33,7 +42,9 @@ export default function ReportsPage() {
   const topCustomersBox = useExpandableList(analytics?.topCustomers || [], { initialLimit: 6, sortNewest: false });
 
   useEffect(() => {
-    loadReports();
+    const controller = new AbortController();
+    loadReports(controller.signal);
+    return () => controller.abort();
   }, [loadReports]);
 
   useEffect(() => {
@@ -131,11 +142,21 @@ export default function ReportsPage() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={loadReports}
+            onClick={() => loadReports()}
             className="px-2.5 py-1 font-semibold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0"
           >
             {t('common.retry')}
           </button>
+        </div>
+      )}
+
+      {loading && !analytics && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <DataSkeleton variant="table" rows={5} cols={3} showFooter />
+          <DataSkeleton variant="table" rows={5} cols={3} showFooter />
+          <div className="lg:col-span-2">
+            <DataSkeleton variant="table" rows={5} cols={6} showFooter />
+          </div>
         </div>
       )}
 
@@ -164,11 +185,11 @@ export default function ReportsPage() {
               </table>
             </div>
             <ViewMoreFooter
-              shownCount={salesByEmployeeBox.visibleItems.length}
+              visibleCount={salesByEmployeeBox.visibleCount}
               totalCount={salesByEmployeeBox.totalCount}
-              hasMore={salesByEmployeeBox.hasMore}
+              initialLimit={6}
               expanded={salesByEmployeeBox.expanded}
-              onToggle={salesByEmployeeBox.toggle}
+              onToggle={salesByEmployeeBox.toggleExpanded}
             />
           </div>
 
@@ -195,11 +216,11 @@ export default function ReportsPage() {
               </table>
             </div>
             <ViewMoreFooter
-              shownCount={paymentBreakdownBox.visibleItems.length}
+              visibleCount={paymentBreakdownBox.visibleCount}
               totalCount={paymentBreakdownBox.totalCount}
-              hasMore={paymentBreakdownBox.hasMore}
+              initialLimit={6}
               expanded={paymentBreakdownBox.expanded}
-              onToggle={paymentBreakdownBox.toggle}
+              onToggle={paymentBreakdownBox.toggleExpanded}
             />
           </div>
 
@@ -232,11 +253,11 @@ export default function ReportsPage() {
               </table>
             </div>
             <ViewMoreFooter
-              shownCount={topCustomersBox.visibleItems.length}
+              visibleCount={topCustomersBox.visibleCount}
               totalCount={topCustomersBox.totalCount}
-              hasMore={topCustomersBox.hasMore}
+              initialLimit={6}
               expanded={topCustomersBox.expanded}
-              onToggle={topCustomersBox.toggle}
+              onToggle={topCustomersBox.toggleExpanded}
             />
           </div>
         </div>

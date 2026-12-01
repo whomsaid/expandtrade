@@ -14,12 +14,9 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
-  Code2,
   CreditCard,
-  Database,
   ExternalLink,
   GitBranch,
-  Layers,
   Mail,
   MapPin,
   MessageSquare,
@@ -35,7 +32,6 @@ import {
   Users,
   Video,
   Wallet,
-  Wrench,
 } from 'lucide-react';
 import PublicHeader from '../components/PublicHeader.jsx';
 import PublicFooter from '../components/PublicFooter.jsx';
@@ -51,8 +47,9 @@ import { usePlatformConfig } from '../context/PlatformConfigContext.jsx';
 import { api, cachedGet } from '../services/api.js';
 import { formatDate, formatDateTime, formatMoney } from '../utils/format.js';
 import { prefetchRoute } from '../utils/routePrefetch.js';
-import { useExpandableList } from '../utils/listOrder.js';
+import { useExpandableList, useSortFeedback } from '../utils/listOrder.js';
 import ViewMoreFooter from '../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../components/DataSkeleton.jsx';
 import heroKigaliImg from '../assets/images/hero_kigali_commerce_1794724575172.jpg';
 import featurePosImg from '../assets/images/feature_pos_inventory_1794724576072.jpg';
 import featureRetailPosImg from '../assets/images/feature_retail_pos_1795098957916.jpg';
@@ -63,7 +60,6 @@ import featureAiMarketingImg from '../assets/images/feature_ai_marketing_1795098
 import projectBiztradeImg from '../assets/images/project_biztrade_africa_1794832786709.jpg';
 import projectKigaliStoreImg from '../assets/images/project_kigali_store_1794832787098.jpg';
 import projectElectroVaultImg from '../assets/images/project_electrovault_1794832787681.jpg';
-import developerXavineImg from '../assets/images/developer_xavine_portrait_1794832786905.jpg';
 
 const FEATURE_ICONS = [
   Building2,     // Business Management
@@ -131,29 +127,6 @@ function FeatureCardMedia({ src, alt, icon: Icon }) {
   );
 }
 
-const TECH_STACK_STATIC = [
-  {
-    key: 'frontend',
-    icon: Layers,
-    items: ['JavaScript (ES2023+)', 'React.js', 'Vite', 'Tailwind CSS', 'HTML5 & CSS3'],
-  },
-  {
-    key: 'backend',
-    icon: Code2,
-    items: ['Node.js', 'Express.js', 'REST API Architecture', 'JWT & Role-Based Auth'],
-  },
-  {
-    key: 'database',
-    icon: Database,
-    items: ['MySQL', 'SQLite', 'Relational Schema Design', 'Transaction Integrity'],
-  },
-  {
-    key: 'tools',
-    icon: Wrench,
-    items: ['Git', 'GitHub', 'VS Code', 'Postman', 'npm & Vite Tooling'],
-  },
-];
-
 export function HomePage() {
   const { t } = useTranslation();
   const { config } = usePlatformConfig();
@@ -169,11 +142,15 @@ export function HomePage() {
   const [submittingContact, setSubmittingContact] = useState(false);
   const [showAllFeatures, setShowAllFeatures] = useState(false);
 
-  const platformFeatures = t('public.features', { returnObjects: true }) || [];
+  const rawFeatures = t('public.features', { returnObjects: true });
+  const platformFeatures = Array.isArray(rawFeatures) ? rawFeatures : [];
   const displayedFeatures = showAllFeatures ? platformFeatures : platformFeatures.slice(0, 8);
-  const workflowSteps = t('public.workflowSteps', { returnObjects: true }) || [];
-  const platformBenefits = t('public.benefits', { returnObjects: true }) || [];
-  const supportedBusinesses = t('public.sectors', { returnObjects: true }) || [];
+  const rawWorkflowSteps = t('public.workflowSteps', { returnObjects: true });
+  const workflowSteps = Array.isArray(rawWorkflowSteps) ? rawWorkflowSteps : [];
+  const rawBenefits = t('public.benefits', { returnObjects: true });
+  const platformBenefits = Array.isArray(rawBenefits) ? rawBenefits : [];
+  const rawSectors = t('public.sectors', { returnObjects: true });
+  const supportedBusinesses = Array.isArray(rawSectors) ? rawSectors : [];
 
   useEffect(() => {
     if (!location.hash) return;
@@ -692,7 +669,10 @@ export function PublicBusinessesPage() {
     syncUrlParams({ q: debouncedSearch, category, district, sort, page });
   }, [debouncedSearch, category, district, sort, page, syncUrlParams]);
 
+  const { isSorting } = useSortFeedback(`${sort}|${category}|${district}`);
+
   const loadDirectory = useCallback(async (signal) => {
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
     setLoading(true);
     setError('');
     try {
@@ -705,20 +685,21 @@ export function PublicBusinessesPage() {
         limit: 24,
       };
       const [bRes, vRes] = await Promise.all([
-        api.get('/public/businesses', { params, signal }),
-        api.get('/public/videos', { params: { q: params.q, category: params.category }, signal }),
+        api.get('/public/businesses', { params, signal: reqSignal }),
+        api.get('/public/videos', { params: { q: params.q, category: params.category }, signal: reqSignal }),
       ]);
+      if (reqSignal?.aborted) return;
       setBusinesses(bRes.data.businesses || []);
       setVideos(vRes.data.videos || []);
       setTotalPages(Math.max(1, Number(bRes.data.totalPages || 1)));
       if (bRes.data.categories?.length) setCategories(bRes.data.categories);
       if (bRes.data.districts?.length) setDistricts(bRes.data.districts);
     } catch (err) {
-      if (!err.isCanceled) {
+      if (!err?.isCanceled) {
         setError(err.message);
       }
     } finally {
-      if (!signal?.aborted) {
+      if (!reqSignal?.aborted) {
         setLoading(false);
       }
     }
@@ -834,12 +815,13 @@ export function PublicBusinessesPage() {
           </div>
         )}
 
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-52 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 animate-pulse" />
-            ))}
-          </div>
+        {loading || isSorting ? (
+          <DataSkeleton
+            variant="cards"
+            mode={isSorting ? 'sorting' : 'fetching'}
+            count={6}
+            columns={3}
+          />
         ) : businesses.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 p-12 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
             <Store className="w-8 h-8 text-slate-400 dark:text-slate-500 mx-auto" />
@@ -1002,11 +984,13 @@ export function PublicBusinessDetailPage() {
     setCatalogQuery(searchParams.get('q') || '');
   }, [searchParams]);
 
-  const loadDetail = useCallback(async () => {
+  const loadDetail = useCallback(async (signal) => {
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
     setLoading(true);
     setError('');
     try {
-      const res = await api.get(`/public/businesses/${slug}`);
+      const res = await api.get(`/public/businesses/${slug}`, { signal: reqSignal });
+      if (reqSignal?.aborted) return;
       setData(res.data);
       if (res.data?.business?.name) {
         const b = res.data.business;
@@ -1086,14 +1070,20 @@ export function PublicBusinessDetailPage() {
         setBranchId((prev) => prev || String(res.data.branches[0].id));
       }
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) {
+        setError(err.message);
+      }
     } finally {
-      setLoading(false);
+      if (!reqSignal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [slug]);
 
   useEffect(() => {
-    loadDetail();
+    const controller = new AbortController();
+    loadDetail(controller.signal);
+    return () => controller.abort();
   }, [loadDetail]);
 
   const filteredProducts = useMemo(() => {
@@ -1238,7 +1228,7 @@ export function PublicBusinessDetailPage() {
         )}
 
         {loading ? (
-          <div className="h-64 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 animate-pulse" />
+          <DataSkeleton variant="detail" />
         ) : !data?.business ? (
           <div className="bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-200 dark:border-slate-800 text-sm text-slate-600 dark:text-slate-400">
             {t('public.businessNotFound')}
@@ -1641,7 +1631,8 @@ export function PublicBusinessDetailPage() {
 
 export function FeaturesPage() {
   const { t } = useTranslation();
-  const modules = t('public.featuresPageModules', { returnObjects: true }) || [];
+  const rawModules = t('public.featuresPageModules', { returnObjects: true });
+  const modules = Array.isArray(rawModules) ? rawModules : [];
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -1774,19 +1765,7 @@ export function PricingPage() {
         </div>
 
         {loadingPlans ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" aria-busy="true">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-96 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse">
-                <div className="h-5 w-28 rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="h-8 w-36 rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="space-y-2.5 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <div className="h-3.5 w-full rounded bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-3.5 w-4/5 rounded bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-3.5 w-3/4 rounded bg-slate-200 dark:bg-slate-800" />
-                </div>
-              </div>
-            ))}
-          </div>
+          <DataSkeleton variant="cards" count={4} columns={4} />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {plans.map((plan) => {
@@ -1950,345 +1929,7 @@ export function PricingPage() {
   );
 }
 
-function ProjectPreviewMedia({ project }) {
-  const [failed, setFailed] = useState(false);
-
-  if (failed || !project.image) {
-    return (
-      <div className="aspect-[4/3] w-full bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center border-b border-slate-200 dark:border-slate-800">
-        <span className="text-2xl font-bold tracking-tight text-[#0B192C] dark:text-white">
-          {project.fallbackCode}
-        </span>
-        <span className="text-xs text-slate-500 dark:text-slate-400 mt-1">{project.name}</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800">
-      <img
-        src={project.image}
-        alt={`${project.name}`}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-      />
-    </div>
-  );
-}
-
-export function AboutPage() {
-  const { t } = useTranslation();
-  const { config } = usePlatformConfig();
-  const [portraitFailed, setPortraitFailed] = useState(false);
-
-  const developerName = config.developer_name?.trim() || 'Xavine Hakim';
-  const developerRole = config.developer_role?.trim() || 'Full Stack Developer';
-  const portfolioUrl = config.developer_portfolio_url?.trim() || 'https://xavineanoited.vercel.app/';
-  const developerBio = config.developer_bio?.trim() || t('public.defaultDevBio');
-
-  const developerProjects = [
-    {
-      id: 'biztrade-africa',
-      name: 'BizTradeAfrica',
-      image: projectBiztradeImg,
-      fallbackCode: 'BT',
-      description: t('public.projectDescBiztrade'),
-      technologies: ['React.js', 'Vite', 'Tailwind CSS', 'Node.js', 'Express.js', 'MySQL'],
-      status: t('public.inDevelopment'),
-      publicRoute: '/',
-      publicLabel: t('public.openPlatform'),
-    },
-    {
-      id: 'kigali-store',
-      name: 'Kigali-Store',
-      image: projectKigaliStoreImg,
-      fallbackCode: 'KS',
-      description: t('public.projectDescKigali'),
-      technologies: ['React.js', 'JavaScript', 'Tailwind CSS', 'Node.js', 'Express.js', 'MySQL'],
-      status: t('public.inDevelopment'),
-      publicRoute: null,
-      publicLabel: null,
-    },
-    {
-      id: 'electrovault',
-      name: 'ElectroVault',
-      image: projectElectroVaultImg,
-      fallbackCode: 'EV',
-      description: t('public.projectDescElectro'),
-      technologies: ['React.js', 'Vite', 'Tailwind CSS', 'Node.js', 'Express.js', 'MySQL'],
-      status: t('public.inDevelopment'),
-      publicRoute: null,
-      publicLabel: null,
-    },
-  ];
-
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <PublicHeader />
-
-      <main id="main-content" className="flex-1">
-        {/* About BizTrade Africa Overview */}
-        <section className="max-w-6xl mx-auto px-6 py-12 space-y-8 animate-fade-up">
-          <PageBreadcrumb
-            fallbackTo="/"
-            items={[
-              { label: t('nav.home'), to: '/' },
-              { label: t('nav.about') },
-            ]}
-            rightLink={{ label: t('search.quickDirectory'), to: '/businesses' }}
-          />
-          <div className="max-w-3xl space-y-4">
-            <p className="text-xs font-semibold tracking-wide text-sky-700 dark:text-sky-400">
-              {t('public.aboutEyebrow')}
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#0B192C] dark:text-white">
-              {t('public.aboutPageTitle')}
-            </h1>
-            <p className="text-base text-slate-700 dark:text-slate-300 leading-relaxed">
-              {t('public.aboutPageDesc')}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('public.rwandaEngineeringTitle')}</h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                {t('public.rwandaEngineeringDesc')}
-              </p>
-            </div>
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('public.continentalGrowthTitle')}</h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                {t('public.continentalGrowthDesc')}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Dedicated Developer Section */}
-        <section
-          aria-labelledby="about-developer-heading"
-          className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-16 lg:py-20"
-        >
-          <div className="max-w-6xl mx-auto px-6 space-y-14">
-            <div className="max-w-2xl space-y-2">
-              <p className="text-xs font-semibold tracking-wide text-sky-700 dark:text-sky-400">
-                {t('public.devSectionEyebrow')}
-              </p>
-              <h2
-                id="about-developer-heading"
-                className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0B192C] dark:text-white"
-              >
-                {t('public.devSectionTitle')}
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                {t('public.devSectionDesc')}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              <div className="lg:col-span-5 bg-slate-50 dark:bg-slate-950 p-6 sm:p-7 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-6">
-                <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start sm:items-center lg:items-start xl:items-center gap-5">
-                  <div className="w-24 h-24 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-200 dark:bg-slate-800 shrink-0">
-                    {portraitFailed ? (
-                      <div className="w-full h-full flex items-center justify-center text-lg font-bold text-[#0B192C] dark:text-white">
-                        XH
-                      </div>
-                    ) : (
-                      <img
-                        src={developerXavineImg}
-                        alt={`${developerName} — ${developerRole}`}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={() => setPortraitFailed(true)}
-                        className="w-full h-full object-cover"
-                      />
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="text-xs font-semibold tracking-wide text-sky-700 dark:text-sky-400">
-                      {t('public.developedBySoftworld')}
-                    </div>
-                    <h3 className="text-xl font-bold tracking-tight text-[#0B192C] dark:text-white">
-                      {developerName}
-                    </h3>
-                    <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                      {developerRole}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 pt-0.5">
-                      BizTradeAfrica · Kigali-Store · ElectroVault
-                    </div>
-                  </div>
-                </div>
-
-                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {developerBio}
-                </p>
-
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
-                  <div className="text-xs font-semibold text-[#0B192C] dark:text-white">
-                    {t('public.projectVision')}
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {t('public.projectVisionDesc')}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <a
-                      href={portfolioUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors"
-                    >
-                      <span>{t('public.visitDevPortfolio')}</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-
-                    {config.developer_email && (
-                      <a
-                        href={`mailto:${config.developer_email}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-white dark:hover:bg-slate-800 transition-colors"
-                      >
-                        <Mail className="w-3.5 h-3.5" />
-                        <span>{t('common.email')}</span>
-                      </a>
-                    )}
-                    {config.developer_github_url && (
-                      <a
-                        href={config.developer_github_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-white dark:hover:bg-slate-800 transition-colors"
-                      >
-                        <span>GitHub</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
-                    {config.developer_linkedin_url && (
-                      <a
-                        href={config.developer_linkedin_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-white dark:hover:bg-slate-800 transition-colors"
-                      >
-                        <span>LinkedIn</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 space-y-5">
-                <div className="space-y-1">
-                  <h3 className="text-lg font-bold text-[#0B192C] dark:text-white">
-                    {t('public.techSkillsTitle')}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {t('public.techSkillsDesc')}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {TECH_STACK_STATIC.map((group) => {
-                    const Icon = group.icon;
-                    return (
-                      <div
-                        key={group.key}
-                        className="bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-sky-500/40"
-                      >
-                        <div className="flex items-center gap-2 text-sm font-semibold text-[#0B192C] dark:text-white">
-                          <Icon className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
-                          <span>{t(`public.techStackCategories.${group.key}`)}</span>
-                        </div>
-                        <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
-                          {group.items.map((tech) => (
-                            <li key={tech} className="flex items-center gap-2">
-                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span>{tech}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-8 border-t border-slate-200 dark:border-slate-800 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold tracking-wide text-sky-700 dark:text-sky-400">
-                    {t('public.activeSystemsEyebrow')}
-                  </p>
-                  <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0B192C] dark:text-white">
-                    {t('public.featuredProjectsTitle')}
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {t('common.developedBy')} <span className="font-semibold text-slate-700 dark:text-slate-200">softworld</span> · {t('public.builtBy')} {developerName} ({developerRole})
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {developerProjects.map((project) => (
-                  <article
-                    key={project.id}
-                    className="group bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-sky-500/40"
-                  >
-                    <div>
-                      <ProjectPreviewMedia project={project} />
-                      <div className="p-6 space-y-3">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <h4 className="text-lg font-bold tracking-tight text-[#0B192C] dark:text-white">
-                            {project.name}
-                          </h4>
-                          <span className="text-[11px] font-semibold tracking-wider text-amber-700 dark:text-amber-400 whitespace-nowrap shrink-0">
-                            {project.status}
-                          </span>
-                        </div>
-                        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {project.description}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="px-6 pb-6 pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
-                      <div className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        <span className="font-semibold text-slate-700 dark:text-slate-200">{t('public.technologiesLabel')} </span>
-                        {project.technologies.join(' · ')}
-                      </div>
-
-                      {project.publicRoute && (
-                        <div>
-                          <Link
-                            to={project.publicRoute}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline"
-                          >
-                            <span>{project.publicLabel}</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <PublicFooter />
-    </div>
-  );
-}
+export { default as AboutPage } from './AboutPage.jsx';
 
 export function ContactPage() {
   const { t } = useTranslation();
@@ -2518,23 +2159,139 @@ export function TrackOrderPage() {
 
 export function LegalPage({ type = 'terms', title }) {
   const { t } = useTranslation();
-  const heading = title || (type === 'privacy' ? t('public.privacyTitle') : t('public.termsTitle'));
+  const { config } = usePlatformConfig();
+  const isPrivacy = type === 'privacy';
+  const heading = title || (isPrivacy ? t('public.privacyTitle') : t('public.termsTitle'));
+  const eyebrow = isPrivacy ? t('public.privacyEyebrow') : t('public.termsEyebrow');
+  const subtitle = isPrivacy ? t('public.privacySubtitle') : t('public.termsSubtitle');
+  const rawSections = t(isPrivacy ? 'public.privacySections' : 'public.termsSections', { returnObjects: true });
+  const sections = Array.isArray(rawSections) ? rawSections : [];
+  const supportEmail = config.support_email || 'allofme140@gmail.com';
+  const platformName = config.platform_name || 'BizTrade Africa';
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <PublicHeader />
-      <main id="main-content" className="flex-1 max-w-3xl mx-auto px-6 py-12 space-y-6">
+      <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-6 py-12 space-y-8 animate-fade-up">
         <PageBreadcrumb
           fallbackTo="/"
           items={[
             { label: t('nav.home'), to: '/' },
             { label: heading },
           ]}
+          rightLink={
+            isPrivacy
+              ? { label: t('public.termsTitle'), to: '/terms' }
+              : { label: t('public.privacyTitle'), to: '/privacy' }
+          }
         />
-        <h1 className="text-3xl font-bold text-[#0B192C] dark:text-white">{heading}</h1>
-        <div className="bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-          <p>{t('public.legalP1')}</p>
-          <p>{t('public.legalP2')}</p>
+
+        <header className="space-y-3 border-b border-slate-200 dark:border-slate-800 pb-6">
+          <p className="text-xs font-semibold tracking-wide text-sky-700 dark:text-sky-400">
+            {eyebrow}
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#0B192C] dark:text-white">
+            {heading}
+          </h1>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+            {subtitle}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-slate-500 dark:text-slate-400">
+            <span>
+              <strong className="text-slate-700 dark:text-slate-200">{t('public.legalPlatformLabel')}:</strong> {platformName}
+            </span>
+            <span>
+              <strong className="text-slate-700 dark:text-slate-200">{t('public.legalUpdatedLabel')}:</strong> {t('public.legalUpdatedDate')}
+            </span>
+            <span>
+              <strong className="text-slate-700 dark:text-slate-200">{t('public.legalContactLabel')}:</strong>{' '}
+              <a href={`mailto:${supportEmail}`} className="text-sky-700 dark:text-sky-400 hover:underline">
+                {supportEmail}
+              </a>
+            </span>
+          </div>
+        </header>
+
+        {sections.length > 0 && (
+          <nav
+            aria-label={t('public.legalTocTitle')}
+            className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3"
+          >
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {t('public.legalTocTitle')}
+            </div>
+            <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs sm:text-sm">
+              {sections.map((sec, idx) => (
+                <li key={sec.id || idx}>
+                  <a
+                    href={`#legal-section-${idx + 1}`}
+                    className="inline-flex items-baseline gap-2 text-slate-700 dark:text-slate-300 hover:text-sky-700 dark:hover:text-sky-400 transition-colors"
+                  >
+                    <span className="font-mono text-xs text-slate-400 dark:text-slate-500">
+                      {String(idx + 1).padStart(2, '0')}.
+                    </span>
+                    <span className="font-medium">{sec.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
+
+        <div className="space-y-5">
+          {sections.map((sec, idx) => (
+            <section
+              key={sec.id || idx}
+              id={`legal-section-${idx + 1}`}
+              className="scroll-mt-24 bg-white dark:bg-slate-900 p-6 sm:p-7 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3"
+            >
+              <h2 className="text-lg font-bold text-[#0B192C] dark:text-white flex items-baseline gap-2.5">
+                <span className="font-mono text-sm font-semibold text-sky-700 dark:text-sky-400">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span>{sec.title}</span>
+              </h2>
+
+              {Array.isArray(sec.paragraphs) &&
+                sec.paragraphs.map((para, pIdx) => (
+                  <p key={pIdx} className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    {para}
+                  </p>
+                ))}
+
+              {Array.isArray(sec.bullets) && sec.bullets.length > 0 && (
+                <ul className="space-y-2 pt-1 pl-1 text-sm text-slate-600 dark:text-slate-300">
+                  {sec.bullets.map((item, bIdx) => (
+                    <li key={bIdx} className="flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
+
+        <div className="bg-slate-100 dark:bg-slate-900/70 p-6 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+            {isPrivacy ? t('public.privacyCrossNote') : t('public.termsCrossNote')}
+          </p>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              to={isPrivacy ? '/terms' : '/privacy'}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B192C] dark:text-white bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            >
+              <span>{isPrivacy ? t('public.termsTitle') : t('public.privacyTitle')}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/contact"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors"
+            >
+              <span>{t('nav.contact')}</span>
+            </Link>
+          </div>
         </div>
       </main>
       <PublicFooter />

@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import ReceiptModal from '../../components/ReceiptModal.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatDateTime, formatMoney, getPaymentMethodLabel, PAYMENT_METHOD_LABELS } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 
@@ -15,6 +16,7 @@ export default function SalesPage() {
   const [searchParams] = useSearchParams();
   const { activeBusinessId, activeBranchId, workspace, hasPermission } = useAuth();
   const [sales, setSales] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [paymentFilter, setPaymentFilter] = useState('');
   const [receipt, setReceipt] = useState(null);
@@ -30,15 +32,23 @@ export default function SalesPage() {
   const currency = workspace?.business?.currency_code || 'RWF';
   const salesBox = useExpandableList(sales, { initialLimit: 6, sortNewest: true });
 
-  const loadSales = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadSales = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       const { data } = await api.get('/sales', {
         params: { search, payment_status: paymentFilter },
+        signal,
       });
       setSales(data.sales || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err.isCanceled) setError(err.message);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
   }, [activeBusinessId, activeBranchId, search, paymentFilter]);
 
@@ -48,7 +58,9 @@ export default function SalesPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    loadSales();
+    const ctrl = new AbortController();
+    loadSales(ctrl.signal);
+    return () => ctrl.abort();
   }, [loadSales]);
 
   const handleOpenReceipt = async (saleId) => {
@@ -127,7 +139,10 @@ export default function SalesPage() {
         </select>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      {loading ? (
+        <DataSkeleton variant="table" rows={6} cols={8} showFooter />
+      ) : (
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-fade-in">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
@@ -209,6 +224,7 @@ export default function SalesPage() {
           onToggle={salesBox.toggleExpanded}
         />
       </div>
+      )}
 
       {/* Record Follow-up Payment Modal */}
       {paymentModalSale && (

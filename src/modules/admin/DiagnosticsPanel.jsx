@@ -14,8 +14,9 @@ import {
 import { Activity, Cpu, Database, Gauge, Pause, Play, RefreshCw, RotateCcw, Zap } from 'lucide-react';
 import { api, getClientTelemetry, resetClientTelemetry } from '../../services/api.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
-import { useExpandableList } from '../../utils/listOrder.js';
+import { useExpandableList, useSortFeedback } from '../../utils/listOrder.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 function readBrowserNavigationMetrics() {
   if (typeof window === 'undefined' || !window.performance) {
@@ -85,21 +86,24 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
   const [probeResult, setProbeResult] = useState(null);
   const [resetting, setResetting] = useState(false);
 
-  const fetchLiveSnapshot = useCallback(async () => {
+  const fetchLiveSnapshot = useCallback(async (signal) => {
     try {
-      const res = await api.get('/admin/diagnostics/live');
+      const reqConfig = signal instanceof AbortSignal ? { signal } : undefined;
+      const res = await api.get('/admin/diagnostics/live', reqConfig);
       setSnapshot(res.data);
       setClientStats(getClientTelemetry());
       setBrowserPerf(readBrowserNavigationMetrics());
     } catch (err) {
-      if (onError) onError(err.message);
+      if (!err?.isCanceled && onError) onError(err.message);
     } finally {
       setLoading(false);
     }
   }, [onError]);
 
   useEffect(() => {
-    fetchLiveSnapshot();
+    const controller = new AbortController();
+    fetchLiveSnapshot(controller.signal);
+    return () => controller.abort();
   }, [fetchLiveSnapshot]);
 
   useEffect(() => {
@@ -159,6 +163,7 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
   }, [snapshot?.endpoints, sortBy]);
 
   const endpointsBox = useExpandableList(sortedEndpoints, { initialLimit: 6, sortNewest: false });
+  const { isSorting: isSortingEndpoints } = useSortFeedback(sortBy);
 
   const gridStroke = isDark ? '#1e293b' : '#e2e8f0';
   const tickColor = isDark ? '#94a3b8' : '#64748b';
@@ -232,7 +237,7 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
 
           <button
             type="button"
-            onClick={fetchLiveSnapshot}
+            onClick={() => fetchLiveSnapshot()}
             aria-label={t('common.refresh')}
             className="p-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
           >
@@ -251,14 +256,29 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
         </div>
       </div>
 
-      {/* KPI Metrics Grid */}
+      {/* KPI Metrics Grid & Main Telemetry Skeleton on First Load */}
       {loading && !snapshot ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4" aria-busy="true">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="h-24 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 animate-pulse" />
-          ))}
+        <div className="space-y-6">
+          <DataSkeleton variant="kpis" count={6} />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="skeleton-shimmer h-4 w-48 rounded" />
+              <div className="skeleton-shimmer h-56 w-full rounded-lg" />
+            </div>
+            <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="skeleton-shimmer h-4 w-48 rounded" />
+              <div className="skeleton-shimmer h-56 w-full rounded-lg" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div className="xl:col-span-2">
+              <DataSkeleton variant="table" rows={6} cols={6} showFooter />
+            </div>
+            <DataSkeleton variant="list" rows={6} />
+          </div>
         </div>
       ) : (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -332,7 +352,6 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
             </div>
           </div>
         </div>
-      )}
 
       {/* Probe Benchmark Breakdown (when triggered) */}
       {probeResult && (
@@ -371,8 +390,8 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
               </p>
             </div>
           </div>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-60 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <AreaChart data={timeline} margin={{ top: 6, right: 12, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
@@ -410,8 +429,8 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
               {t('diagnostics.chartThroughputSubtitle')}
             </p>
           </div>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-60 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <BarChart data={timeline} margin={{ top: 6, right: 12, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: tickColor }} />
@@ -475,7 +494,15 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
             </div>
           </div>
 
-          {endpointsBox.totalCount === 0 ? (
+          {isSortingEndpoints ? (
+            <DataSkeleton
+              variant="table"
+              mode="sorting"
+              rows={5}
+              cols={6}
+              className="border-0 rounded-none"
+            />
+          ) : endpointsBox.totalCount === 0 ? (
             <div className="p-6 text-xs text-slate-500 dark:text-slate-400">
               {t('diagnostics.noEndpointsRecorded')}
             </div>
@@ -576,6 +603,8 @@ export default function DiagnosticsPanel({ onNotify, onError }) {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

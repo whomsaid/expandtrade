@@ -1,19 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../services/api.js';
 import { useAuth } from './AuthContext.jsx';
 
 const ThemeContext = createContext(null);
 const STORAGE_KEY = 'biztrade_theme';
 const LEGACY_STORAGE_KEY = 'bizflow_theme';
-const VALID_THEMES = ['light', 'dark', 'system'];
 
 function normalizeTheme(val) {
-  return VALID_THEMES.includes(val) ? val : 'system';
-}
-
-function getSystemIsDark() {
-  if (typeof window === 'undefined' || !window.matchMedia) return false;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return val === 'dark' ? 'dark' : 'light';
 }
 
 export function ThemeProvider({ children }) {
@@ -22,19 +16,10 @@ export function ThemeProvider({ children }) {
     normalizeTheme(
       typeof window !== 'undefined'
         ? localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY)
-        : 'system'
+        : 'light'
     )
   );
-  const [systemIsDark, setSystemIsDark] = useState(getSystemIsDark);
   const [savingTheme, setSavingTheme] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e) => setSystemIsDark(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
 
   // Restore saved DB preference when authenticated user loads
   useEffect(() => {
@@ -45,11 +30,7 @@ export function ThemeProvider({ children }) {
     }
   }, [user?.id, user?.theme_preference]);
 
-  const resolvedTheme = useMemo(() => {
-    if (themePreference === 'dark') return 'dark';
-    if (themePreference === 'light') return 'light';
-    return systemIsDark ? 'dark' : 'light';
-  }, [themePreference, systemIsDark]);
+  const resolvedTheme = themePreference;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -79,6 +60,10 @@ export function ThemeProvider({ children }) {
     [token, user, updateUserFields]
   );
 
+  const toggleTheme = useCallback(() => {
+    return setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  }, [resolvedTheme, setTheme]);
+
   return (
     <ThemeContext.Provider
       value={{
@@ -86,6 +71,7 @@ export function ThemeProvider({ children }) {
         resolvedTheme,
         savingTheme,
         setTheme,
+        toggleTheme,
       }}
     >
       {children}

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -32,8 +32,10 @@ import UserAvatar from '../../components/UserAvatar.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import { AFRICAN_COUNTRIES, BUSINESS_CATEGORIES, formatDate, formatDateTime, formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
+import { lazyWithRetry } from '../../utils/lazyWithRetry.js';
 
-const DiagnosticsPanel = lazy(() => import('./DiagnosticsPanel.jsx'));
+const DiagnosticsPanel = lazyWithRetry(() => import('./DiagnosticsPanel.jsx'));
 
 const TABS = [
   { id: 'activities', labelKey: 'superAdmin.tabActivities', icon: Activity },
@@ -153,39 +155,54 @@ export default function SuperAdminPage() {
   const [monitoring, setMonitoring] = useState(null);
   const [loadingMonitoring, setLoadingMonitoring] = useState(false);
 
-  const loadOverview = useCallback(async () => {
+  const loadOverview = useCallback(async (signal) => {
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
     try {
       setError('');
-      const res = await api.get('/admin/overview');
+      const res = await api.get('/admin/overview', { signal: reqSignal });
+      if (reqSignal?.aborted) return;
       setData(res.data);
       if (res.data.platformSettings) {
         setPlatformSettings(res.data.platformSettings);
       }
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) {
+        setError(err.message);
+      }
     }
   }, []);
 
-  const loadMonitoring = useCallback(async () => {
+  const loadMonitoring = useCallback(async (signal) => {
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
     setLoadingMonitoring(true);
     try {
-      const res = await api.get('/admin/monitoring/overview');
+      const res = await api.get('/admin/monitoring/overview', { signal: reqSignal });
+      if (reqSignal?.aborted) return;
       setMonitoring(res.data);
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) {
+        setError(err.message);
+      }
     } finally {
-      setLoadingMonitoring(false);
+      if (!reqSignal?.aborted) {
+        setLoadingMonitoring(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadOverview();
+    const controller = new AbortController();
+    loadOverview(controller.signal);
+    return () => controller.abort();
   }, [loadOverview]);
 
   useEffect(() => {
     if (tab === 'monitoring') {
-      loadMonitoring();
+      const controller = new AbortController();
+      loadMonitoring(controller.signal);
+      return () => controller.abort();
     }
+    return undefined;
   }, [tab, loadMonitoring]);
 
   useEffect(() => {
@@ -826,13 +843,8 @@ export default function SuperAdminPage() {
     }
   };
 
-  if (!data && error) {
-    return <div className="p-4 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-800 dark:text-rose-200">{error}</div>;
-  }
-  if (!data) return <div className="text-xs text-slate-500 dark:text-slate-400">{t('superAdmin.loadingControlCenter')}</div>;
-
   const q = search.trim().toLowerCase();
-  const filteredActivities = (data.activityLogs || []).filter(
+  const filteredActivities = (data?.activityLogs || []).filter(
     (a) =>
       !q ||
       a.action?.toLowerCase().includes(q) ||
@@ -841,7 +853,7 @@ export default function SuperAdminPage() {
       a.business_name?.toLowerCase().includes(q) ||
       a.entity_type?.toLowerCase().includes(q)
   );
-  const filteredBusinesses = (data.businesses || []).filter((b) => {
+  const filteredBusinesses = (data?.businesses || []).filter((b) => {
     const matchesSearch =
       !q ||
       b.name?.toLowerCase().includes(q) ||
@@ -852,7 +864,7 @@ export default function SuperAdminPage() {
     const matchesStatus = bizStatusFilter === 'all' || b.status === bizStatusFilter;
     return matchesSearch && matchesStatus;
   });
-  const filteredUsers = (data.users || []).filter((u) => {
+  const filteredUsers = (data?.users || []).filter((u) => {
     const matchesSearch =
       !q ||
       u.full_name?.toLowerCase().includes(q) ||
@@ -863,16 +875,32 @@ export default function SuperAdminPage() {
   });
 
   const activitiesBox = useExpandableList(filteredActivities, { initialLimit: 8, sortNewest: true });
-  const loginAttemptsBox = useExpandableList(data.loginAttempts || [], { initialLimit: 6, sortNewest: true });
+  const loginAttemptsBox = useExpandableList(data?.loginAttempts || [], { initialLimit: 6, sortNewest: true });
   const businessesBox = useExpandableList(filteredBusinesses, { initialLimit: 6, sortNewest: true });
   const usersBox = useExpandableList(filteredUsers, { initialLimit: 8, sortNewest: true });
-  const plansBox = useExpandableList(data.plans || [], { initialLimit: 4, sortNewest: true });
-  const ticketsBox = useExpandableList(data.tickets || [], { initialLimit: 5, sortNewest: true });
-  const inquiriesBox = useExpandableList(data.inquiries || [], { initialLimit: 5, sortNewest: true });
+  const plansBox = useExpandableList(data?.plans || [], { initialLimit: 4, sortNewest: true });
+  const ticketsBox = useExpandableList(data?.tickets || [], { initialLimit: 5, sortNewest: true });
+  const inquiriesBox = useExpandableList(data?.inquiries || [], { initialLimit: 5, sortNewest: true });
   const requirementsBox = useExpandableList(monitoring?.requirements || [], { initialLimit: 6, sortNewest: true });
   const runsBox = useExpandableList(monitoring?.recentRuns || [], { initialLimit: 5, sortNewest: true });
   const eventsBox = useExpandableList(monitoring?.recentEvents || [], { initialLimit: 5, sortNewest: true });
-  const adminsBox = useExpandableList(data.admins || [], { initialLimit: 5, sortNewest: true });
+  const adminsBox = useExpandableList(data?.admins || [], { initialLimit: 5, sortNewest: true });
+
+  if (!data && error) {
+    return (
+      <div className="p-4 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-800 dark:text-rose-200 flex items-center justify-between gap-3">
+        <span>{error}</span>
+        <button
+          type="button"
+          onClick={() => loadOverview()}
+          className="px-3 py-1.5 font-semibold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0"
+        >
+          {t('common.retry')}
+        </button>
+      </div>
+    );
+  }
+  if (!data) return <DataSkeleton variant="dashboard" label={t('superAdmin.loadingControlCenter')} />;
 
   return (
     <div className="space-y-6">
@@ -881,7 +909,11 @@ export default function SuperAdminPage() {
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-            <h1 className="text-xl font-bold text-[#0B192C] dark:text-slate-100">{t('superAdmin.title')}</h1>
+            <h1 className="text-xl font-bold text-[#0B192C] dark:text-slate-100">
+              <abbr title="Platform Super Admin Control Center" className="no-underline">
+                {t('superAdmin.title')}
+              </abbr>
+            </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {t('superAdmin.subtitle')}
@@ -905,7 +937,7 @@ export default function SuperAdminPage() {
           </button>
           <button
             type="button"
-            onClick={loadOverview}
+            onClick={() => loadOverview()}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -930,31 +962,31 @@ export default function SuperAdminPage() {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('superAdmin.kpiRegisteredBiz')}</div>
-          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats.total_businesses}</div>
+          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats?.total_businesses ?? 0}</div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-            {t('superAdmin.kpiActivePending', { active: data.stats.active_businesses, pending: data.stats.pending_activation_businesses || 0 })}
+            {t('superAdmin.kpiActivePending', { active: data.stats?.active_businesses ?? 0, pending: data.stats?.pending_activation_businesses || 0 })}
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('superAdmin.kpiTotalAccounts')}</div>
-          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats.total_users}</div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">{t('superAdmin.kpiCustomersCount', { count: data.stats.customer_count || 0 })}</div>
+          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats?.total_users ?? 0}</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">{t('superAdmin.kpiCustomersCount', { count: data.stats?.customer_count || 0 })}</div>
         </div>
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('superAdmin.kpiActiveSessions')}</div>
-          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats.active_sessions}</div>
+          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats?.active_sessions ?? 0}</div>
         </div>
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('superAdmin.kpiAuditEvents')}</div>
-          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats.total_audit_events}</div>
+          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats?.total_audit_events ?? 0}</div>
         </div>
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('superAdmin.kpiOpenTickets')}</div>
-          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats.open_tickets}</div>
+          <div className="text-xl font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{data.stats?.open_tickets ?? 0}</div>
         </div>
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">{t('superAdmin.kpiSubRevenue')}</div>
-          <div className="text-lg font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{formatMoney(data.stats.platform_subscription_revenue, 'RWF')}</div>
+          <div className="text-lg font-bold tabular-nums mt-1 text-slate-900 dark:text-slate-100">{formatMoney(data.stats?.platform_subscription_revenue || 0, 'RWF')}</div>
         </div>
       </div>
 
@@ -1122,7 +1154,7 @@ export default function SuperAdminPage() {
                     onChange={(e) => setSubDraft({ ...subDraft, plan_id: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   >
-                    {data.plans.map((p) => (
+                    {(data.plans || []).map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({formatMoney(p.monthly_price_rwf, 'RWF')}{t('superAdmin.perMonthSuffix')})
                       </option>
@@ -1646,7 +1678,7 @@ export default function SuperAdminPage() {
           </div>
 
           {loadingMonitoring && !monitoring ? (
-            <div className="text-xs text-slate-500 dark:text-slate-400 py-6">{t('superAdmin.loadingMonitoring')}</div>
+            <DataSkeleton variant="diagnostics" label={t('superAdmin.loadingMonitoring')} />
           ) : monitoring ? (
             <>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
@@ -1764,7 +1796,7 @@ export default function SuperAdminPage() {
                           <div key={ev.id} className="py-2.5 flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <div className="font-semibold text-slate-900 dark:text-slate-100">
-                                [{ev.severity.toUpperCase()}] {ev.module}
+                                [{String(ev.severity || 'info').toUpperCase()}] {ev.module}
                               </div>
                               <div className="text-slate-600 dark:text-slate-300 mt-0.5">{ev.message}</div>
                               <div className="text-[11px] text-slate-400 tabular-nums mt-0.5">{formatDateTime(ev.created_at)}</div>
@@ -1803,15 +1835,7 @@ export default function SuperAdminPage() {
 
       {/* TAB 6B: Real-Time Scalability & Latency Diagnostics */}
       {tab === 'diagnostics' && (
-        <Suspense
-          fallback={
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-pulse" aria-busy="true">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="h-28 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800" />
-              ))}
-            </div>
-          }
-        >
+        <Suspense fallback={<DataSkeleton variant="diagnostics" />}>
           <DiagnosticsPanel onNotify={showFlash} onError={setError} />
         </Suspense>
       )}
@@ -2550,7 +2574,7 @@ export default function SuperAdminPage() {
                     <div>
                       <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('superAdmin.subPlanLabel')}</label>
                       <select value={regForm.plan_id} onChange={(e) => setRegForm({ ...regForm, plan_id: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
-                        {data.plans.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatMoney(p.monthly_price_rwf, 'RWF')}{t('superAdmin.perMonthSuffix')})</option>)}
+                        {(data.plans || []).map((p) => <option key={p.id} value={p.id}>{p.name} ({formatMoney(p.monthly_price_rwf, 'RWF')}{t('superAdmin.perMonthSuffix')})</option>)}
                       </select>
                     </div>
                     <div>

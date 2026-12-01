@@ -53,29 +53,77 @@ function getGeminiClient() {
   });
 }
 
-function createHttpError(status, message) {
+function createHttpError(status, message, code = undefined) {
   const err = new Error(message);
   err.status = status;
+  err.expose = true;
+  if (code) err.code = code;
   return err;
 }
 
-function mapGeminiUpstreamError(err) {
-  const raw = String(err?.message || err || '');
-  const status = Number(err?.status || err?.code || 0);
+function parseGoogleApiError(err) {
+  const raw = String(err?.message || err || '').trim();
+  let status = Number(err?.status || err?.statusCode || err?.code || 0);
+  let apiStatus = '';
+  let reason = '';
+  let message = raw;
 
-  if (raw === 'AI_UPSTREAM_TIMEOUT') {
-    return createHttpError(504, 'The Gemini request took too long to respond. Please try a shorter prompt or retry.');
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw);
+      const inner = parsed?.error || parsed;
+      if (inner && typeof inner === 'object') {
+        if (!status && inner.code) status = Number(inner.code) || 0;
+        if (inner.status) apiStatus = String(inner.status);
+        if (inner.message) message = String(inner.message);
+        if (Array.isArray(inner.details)) {
+          for (const d of inner.details) {
+            if (d?.reason) {
+              reason = String(d.reason);
+              break;
+            }
+          }
+        }
+      }
+    } catch {
+      // Leave message as raw string if not valid JSON
+    }
   }
-  if (status === 403 || raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || (status === 400 && raw.toLowerCase().includes('api key'))) {
-    return createHttpError(400, 'Gemini API key is missing or invalid. Please verify GEMINI_API_KEY in Settings > Secrets.');
+
+  return { raw, status, apiStatus, reason, message };
+}
+
+function mapGeminiUpstreamError(err) {
+  const { raw, status, apiStatus, reason, message } = parseGoogleApiError(err);
+  const lower = `${raw} ${message}`.toLowerCase();
+
+  if (raw === 'AI_UPSTREAM_TIMEOUT' || lower.includes('etimedout') || lower.includes('timed out')) {
+    return createHttpError(504, 'The Gemini request took too long to respond. Please try a shorter prompt or retry.', 'AI_TIMEOUT');
   }
-  if (status === 429 || raw.includes('RESOURCE_EXHAUSTED')) {
-    return createHttpError(429, 'Gemini API quota reached. Wait briefly or configure a billing-enabled API key in Settings > Secrets.');
+  if (lower.includes('fetch failed') || lower.includes('econnrefused') || lower.includes('enotfound') || lower.includes('econnreset')) {
+    return createHttpError(502, 'Unable to reach the Gemini API service right now. Please try again in a moment.', 'AI_NETWORK_ERROR');
   }
-  if (status === 404 || raw.includes('NOT_FOUND')) {
-    return createHttpError(404, 'The selected Gemini model is currently unavailable for this API key.');
+  if (
+    status === 403 ||
+    apiStatus === 'PERMISSION_DENIED' ||
+    reason === 'API_KEY_INVALID' ||
+    raw.includes('PERMISSION_DENIED') ||
+    raw.includes('API_KEY_INVALID') ||
+    lower.includes('api key not valid') ||
+    (status === 400 && lower.includes('api key'))
+  ) {
+    return createHttpError(400, 'Gemini API key is missing or invalid. Please check GEMINI_API_KEY in Settings > Secrets.', 'AI_API_KEY_INVALID');
   }
-  return createHttpError(502, raw || 'Unable to complete the Gemini request right now.');
+  if (status === 429 || apiStatus === 'RESOURCE_EXHAUSTED' || raw.includes('RESOURCE_EXHAUSTED')) {
+    return createHttpError(429, 'Gemini API quota reached. Wait briefly or configure a billing-enabled API key in Settings > Secrets.', 'AI_QUOTA_EXCEEDED');
+  }
+  if (status === 404 || apiStatus === 'NOT_FOUND' || raw.includes('NOT_FOUND')) {
+    return createHttpError(404, 'The selected Gemini model is currently unavailable for this API key.', 'AI_MODEL_NOT_FOUND');
+  }
+  if (status === 400 || apiStatus === 'INVALID_ARGUMENT') {
+    return createHttpError(400, message || 'The request could not be processed with the current AI configuration.', 'AI_INVALID_REQUEST');
+  }
+  return createHttpError(502, message || 'Unable to complete the Gemini request right now.', 'AI_UPSTREAM_ERROR');
 }
 
 function extractGroundingMetadata(response) {
@@ -125,7 +173,43 @@ async function callWithRetry(fn, retries = 1) {
   throw lastErr;
 }
 
+export async function loadAuthorizedPlatformContext() {
+  const [bizStats, userStats, planRows, inquiryStats, vacancyStats] = await Promise.all([
+    queryOne(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active
+       FROM businesses WHERE status != 'deleted' AND deleted_at IS NULL`
+    ),
+    queryOne(`SELECT COUNT(*) AS total, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active FROM users`),
+    query(
+      `SELECT code, name, monthly_price_rwf, annual_price_rwf
+       FROM subscription_plans WHERE is_active = 1 ORDER BY monthly_price_rwf ASC`
+    ),
+    queryOne(`SELECT COUNT(*) AS total FROM contact_inquiries`),
+    queryOne(`SELECT COUNT(*) AS published FROM job_vacancies WHERE status = 'published'`),
+  ]);
+
+  return {
+    business_name: 'BizTrade Africa (PSACC Platform)',
+    currency: 'RWF',
+    scope: 'Platform Super Admin Control Center (PSACC) — no registered businesses in workspace yet',
+    actual_database_metrics: {
+      registered_businesses_total: Number(bizStats?.total || 0),
+      active_businesses: Number(bizStats?.active || 0),
+      registered_users_total: Number(userStats?.total || 0),
+      active_users: Number(userStats?.active || 0),
+      published_job_vacancies: Number(vacancyStats?.published || 0),
+      contact_inquiries_total: Number(inquiryStats?.total || 0),
+      active_subscription_plans: planRows,
+    },
+  };
+}
+
 export async function loadAuthorizedBusinessContext({ businessId, branchId, allBranchesAccess, businessName, currencyCode }) {
+  if (!businessId) {
+    return loadAuthorizedPlatformContext();
+  }
+
   const branchFilter = !allBranchesAccess && branchId ? ' AND branch_id = ?' : '';
   const branchParams = !allBranchesAccess && branchId ? [businessId, branchId] : [businessId];
 
@@ -199,6 +283,36 @@ export async function loadAuthorizedBusinessContext({ businessId, branchId, allB
   };
 }
 
+function sanitizeChatHistory(history) {
+  const rawTurns = (Array.isArray(history) ? history : [])
+    .slice(-20)
+    .filter((turn) => turn && (turn.role === 'user' || turn.role === 'model' || turn.role === 'assistant') && typeof turn.text === 'string' && turn.text.trim())
+    .map((turn) => ({
+      role: turn.role === 'user' ? 'user' : 'model',
+      text: turn.text.trim().slice(0, 8000),
+    }));
+
+  // Ensure strict user -> model alternation ending with a model turn before the new user prompt
+  const normalized = [];
+  for (const turn of rawTurns) {
+    if (normalized.length === 0) {
+      if (turn.role !== 'user') continue;
+      normalized.push({ role: 'user', parts: [{ text: turn.text }] });
+      continue;
+    }
+    const prev = normalized[normalized.length - 1];
+    if (prev.role === turn.role) {
+      prev.parts.push({ text: turn.text });
+    } else {
+      normalized.push({ role: turn.role, parts: [{ text: turn.text }] });
+    }
+  }
+  if (normalized.length > 0 && normalized[normalized.length - 1].role === 'user') {
+    normalized.pop();
+  }
+  return normalized;
+}
+
 export async function queryBusinessAssistant({ businessId, branchId, allBranchesAccess, userPrompt, businessName, currencyCode, useSearch = false }) {
   const groundedContext = await loadAuthorizedBusinessContext({
     businessId,
@@ -210,7 +324,7 @@ export async function queryBusinessAssistant({ businessId, branchId, allBranches
 
   const ai = getGeminiClient();
   if (!ai) {
-    throw createHttpError(503, 'Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets to enable AI assistance.');
+    throw createHttpError(503, 'Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets to enable AI assistance.', 'AI_KEY_MISSING');
   }
 
   try {
@@ -230,7 +344,7 @@ export async function queryBusinessAssistant({ businessId, branchId, allBranches
           contents: `Authorized Business Data JSON:\n${JSON.stringify(groundedContext, null, 2)}\n\nUser Question: ${userPrompt}`,
           config,
         }),
-        20000
+        35000
       )
     );
 
@@ -264,13 +378,14 @@ export async function chatWithBusinessAssistant({
   if (!ALLOWED_CHAT_MODELS[model]) {
     throw createHttpError(
       400,
-      'Selected model is not enabled. Use gemini-4-hydrogen or gemini-3.1-flash-lite, or configure a paid API key in Settings > Secrets for paid-tier models.'
+      'Selected model is not enabled. Use gemini-4-hydrogen or gemini-3.1-flash-lite, or configure a paid API key in Settings > Secrets for paid-tier models.',
+      'AI_MODEL_UNSUPPORTED'
     );
   }
 
   const ai = getGeminiClient();
   if (!ai) {
-    throw createHttpError(503, 'Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets to use the Gemini chatbot.');
+    throw createHttpError(503, 'Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets to use the Gemini chatbot.', 'AI_KEY_MISSING');
   }
 
   const groundedContext = await loadAuthorizedBusinessContext({
@@ -285,22 +400,17 @@ export async function chatWithBusinessAssistant({
   const resolvedModel = useSearch ? 'gemini-4-hydrogen' : model;
   const preset = CHAT_ROLE_PRESETS[rolePreset] || CHAT_ROLE_PRESETS.business_advisor;
   const extraRole = String(customSystemInstruction || '').trim().slice(0, 600);
+  const effectiveLabel = businessName || groundedContext.business_name;
 
   const systemInstruction = [
     preset.instruction,
     extraRole ? `Custom role guidance: ${extraRole}` : '',
-    `Authorized Live Business Context (${businessName}, currency ${groundedContext.currency}, scope ${groundedContext.scope}):\n${JSON.stringify(groundedContext.actual_database_metrics)}`,
+    `Authorized Live Context (${effectiveLabel}, currency ${groundedContext.currency}, scope ${groundedContext.scope}):\n${JSON.stringify(groundedContext.actual_database_metrics)}`,
   ]
     .filter(Boolean)
     .join('\n\n');
 
-  const sanitizedHistory = (Array.isArray(history) ? history : [])
-    .slice(-20)
-    .filter((turn) => turn && (turn.role === 'user' || turn.role === 'model' || turn.role === 'assistant') && typeof turn.text === 'string' && turn.text.trim())
-    .map((turn) => ({
-      role: turn.role === 'user' ? 'user' : 'model',
-      parts: [{ text: turn.text.trim().slice(0, 8000) }],
-    }));
+  const sanitizedHistory = sanitizeChatHistory(history);
 
   try {
     const chat = ai.chats.create({
@@ -313,7 +423,7 @@ export async function chatWithBusinessAssistant({
     });
 
     const response = await callWithRetry(() =>
-      withTimeout(chat.sendMessage({ message: String(message).trim() }), 25000)
+      withTimeout(chat.sendMessage({ message: String(message).trim() }), 45000)
     );
 
     const { sources, searchQueries } = extractGroundingMetadata(response);
@@ -339,7 +449,7 @@ export async function searchGroundedQuery({
 }) {
   const ai = getGeminiClient();
   if (!ai) {
-    throw createHttpError(503, 'Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets to use live Google Search grounding.');
+    throw createHttpError(503, 'Gemini API key is not configured. Add GEMINI_API_KEY in Settings > Secrets to use live Google Search grounding.', 'AI_KEY_MISSING');
   }
 
   try {
@@ -356,7 +466,7 @@ export async function searchGroundedQuery({
             tools: [{ googleSearch: {} }],
           },
         }),
-        25000
+        45000
       )
     );
 

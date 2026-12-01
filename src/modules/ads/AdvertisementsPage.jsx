@@ -6,13 +6,15 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import VideoAdPlayer from '../../components/VideoAdPlayer.jsx';
 import { formatDate } from '../../utils/format.js';
-import { useExpandableList } from '../../utils/listOrder.js';
+import { useExpandableList, useSortFeedback } from '../../utils/listOrder.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 const MAX_VIDEO_BYTES = 250 * 1024 * 1024; // 250MB storage/file-size cap (NO time limit)
 const MAX_THUMB_BYTES = 5 * 1024 * 1024;
-const CHUNK_SIZE_BYTES = 2 * 1024 * 1024; // 2MB resumable chunks
-const MAX_CHUNK_RETRIES = 3;
+const CHUNK_SIZE_BYTES = 1024 * 1024; // 1MB resumable chunks for proxy stability
+const MAX_CHUNK_RETRIES = 6;
+const CHUNK_TIMEOUT_MS = 45_000;
 const ALLOWED_VIDEO_TYPES = new Set(['video/mp4', 'video/webm']);
 const ALLOWED_THUMB_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -23,13 +25,15 @@ function formatBytes(bytes) {
   return `${(num / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function getStorageKey(businessId) {
-  return `biztrade_active_video_upload_${businessId}`;
+function getStorageKey(businessId, userId) {
+  return businessId
+    ? `biztrade_active_video_upload_${businessId}`
+    : `biztrade_active_video_upload_standalone_${userId || 'admin'}`;
 }
 
 export default function AdvertisementsPage() {
   const { t } = useTranslation();
-  const { activeBusinessId, token, socket, hasPermission } = useAuth();
+  const { user, activeBusinessId, token, socket, hasPermission } = useAuth();
   const canManage = hasPermission('ads.manage');
 
   const [videos, setVideos] = useState([]);
@@ -67,42 +71,57 @@ export default function AdvertisementsPage() {
   const [previewTarget, setPreviewTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const loadData = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const { isSorting } = useSortFeedback(filter);
+
+  const loadData = useCallback(async (signal) => {
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
     setLoading(true);
     setError('');
     try {
-      const [vRes, pRes] = await Promise.all([api.get('/ads/videos'), api.get('/products')]);
+      const [vRes, pRes] = await Promise.all([
+        api.get('/ads/videos', { signal: reqSignal }),
+        activeBusinessId
+          ? api.get('/products', { signal: reqSignal })
+          : Promise.resolve({ data: { products: [] } }),
+      ]);
+      if (reqSignal?.aborted) return;
       setVideos(vRes.data.videos || []);
       setProducts(pRes.data.products || []);
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) {
+        setError(err.message);
+      }
     } finally {
-      setLoading(false);
+      if (!reqSignal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [activeBusinessId]);
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const clearSavedUploadSession = useCallback(() => {
-    if (!activeBusinessId) return;
     try {
-      localStorage.removeItem(getStorageKey(activeBusinessId));
+      localStorage.removeItem(getStorageKey(activeBusinessId, user?.id));
     } catch {
       // ignore storage quota errors
     }
     setResumableSession(null);
-  }, [activeBusinessId]);
+  }, [activeBusinessId, user?.id]);
 
   const watchFinalizationJob = useCallback(
     async (jobId) => {
       setActiveJobId(jobId);
       setUploadStage('processing');
+      let consecutiveTransientErrors = 0;
       while (!cancelledFlagRef.current) {
         try {
           const { data } = await api.get(`/jobs/${jobId}`, { skipRetry: true });
+          consecutiveTransientErrors = 0;
           const job = data.job;
           if (!job) throw new Error(t('ads.jobNotFoundErr'));
 
@@ -131,9 +150,14 @@ export default function AdvertisementsPage() {
             throw new Error(job.error_message || t('ads.jobFailedErr'));
           }
         } catch (err) {
-          if (err.status === 404 || !err.isTimeout) {
+          const isTransient =
+            err?.isTimeout ||
+            err?.isNetwork ||
+            [502, 503, 504].includes(err?.status);
+          if (err?.status === 404 || !isTransient || consecutiveTransientErrors >= 5) {
             throw err;
           }
+          consecutiveTransientErrors += 1;
         }
         await new Promise((r) => setTimeout(r, 900));
       }
@@ -144,10 +168,10 @@ export default function AdvertisementsPage() {
 
   // Restore interrupted or in-progress upload session after page refresh
   useEffect(() => {
-    if (!activeBusinessId || !canManage) return;
+    if (!canManage || !user?.id) return;
     let raw = null;
     try {
-      raw = localStorage.getItem(getStorageKey(activeBusinessId));
+      raw = localStorage.getItem(getStorageKey(activeBusinessId, user.id));
     } catch {
       raw = null;
     }
@@ -203,7 +227,7 @@ export default function AdvertisementsPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeBusinessId, canManage, clearSavedUploadSession, watchFinalizationJob]);
+  }, [activeBusinessId, user?.id, canManage, clearSavedUploadSession, watchFinalizationJob]);
 
   // Listen to real-time Socket.IO job progress updates
   useEffect(() => {
@@ -422,8 +446,7 @@ export default function AdvertisementsPage() {
       fd.append('chunk', chunkBlob, `chunk_${chunkIndex}.part`);
       try {
         const { data } = await api.put(`/ads/videos/uploads/${uploadId}/chunk/${chunkIndex}`, fd, {
-          timeout: 0,
-          noTimeout: true,
+          timeout: CHUNK_TIMEOUT_MS,
           signal: controller.signal,
           onUploadProgress: (evt) => {
             if (!evt.total) return;
@@ -435,15 +458,19 @@ export default function AdvertisementsPage() {
         return data;
       } catch (err) {
         if (err.isCanceled || cancelledFlagRef.current) throw err;
+        // Revert unpersisted in-flight bytes so progress stays accurate
+        setUploadedBytes(baseUploadedBytes);
+        setUploadProgress(fileSize > 0 ? Math.min(99, Math.round((baseUploadedBytes * 100) / fileSize)) : 0);
         attempt += 1;
-        // Do not retry non-recoverable 4xx client validation errors (except 408/429)
+        // Do not retry non-recoverable 4xx client validation/auth errors (except 408/429)
         if (err.status && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429) {
           throw err;
         }
         if (attempt >= MAX_CHUNK_RETRIES) {
           throw err;
         }
-        await new Promise((r) => setTimeout(r, 1000 * attempt));
+        const delayMs = Math.min(10_000, 1000 * attempt + Math.round(Math.random() * 400));
+        await new Promise((r) => setTimeout(r, delayMs));
       }
     }
     throw new Error(t('ads.chunkRetryFailed'));
@@ -506,9 +533,9 @@ export default function AdvertisementsPage() {
       // Verify existing resumable session if matching same file
       if (sessionUploadId) {
         try {
-          const { data: state } = await api.get(`/ads/videos/uploads/${sessionUploadId}`);
+          const { data: state } = await api.get(`/ads/videos/uploads/${sessionUploadId}`, { signal: controller.signal });
           if (
-            state.status === 'uploading' &&
+            ['uploading', 'failed'].includes(state.status) &&
             Number(state.totalSizeBytes) === file.size &&
             state.filename === file.name
           ) {
@@ -524,8 +551,13 @@ export default function AdvertisementsPage() {
           } else {
             sessionUploadId = null;
           }
-        } catch {
-          sessionUploadId = null;
+        } catch (stateErr) {
+          if (stateErr?.isCanceled) throw stateErr;
+          if (stateErr?.status === 404 || stateErr?.status === 410) {
+            sessionUploadId = null;
+          } else {
+            throw stateErr;
+          }
         }
       }
 
@@ -544,7 +576,7 @@ export default function AdvertisementsPage() {
         if (thumbFile) initFd.append('thumbnail', thumbFile);
 
         const { data: initData } = await api.post('/ads/videos/uploads/init', initFd, {
-          timeout: 0,
+          timeout: CHUNK_TIMEOUT_MS,
           signal: controller.signal,
         });
         sessionUploadId = initData.uploadId;
@@ -569,7 +601,7 @@ export default function AdvertisementsPage() {
         };
         setResumableSession(sessionMeta);
         try {
-          localStorage.setItem(getStorageKey(activeBusinessId), JSON.stringify(sessionMeta));
+          localStorage.setItem(getStorageKey(activeBusinessId, user?.id), JSON.stringify(sessionMeta));
         } catch {
           // ignore localStorage errors
         }
@@ -594,14 +626,43 @@ export default function AdvertisementsPage() {
         currentUploadedBytes = Number(chunkAck.uploadedBytes || end);
         setUploadedBytes(currentUploadedBytes);
         setUploadProgress(Math.min(99, Math.round((currentUploadedBytes * 100) / file.size)));
+        setResumableSession((prev) => {
+          const updated = prev
+            ? { ...prev, uploadedChunks: Array.from(completedChunkSet), uploadedBytes: currentUploadedBytes }
+            : prev;
+          if (updated) {
+            try {
+              localStorage.setItem(getStorageKey(activeBusinessId, user?.id), JSON.stringify(updated));
+            } catch {
+              // ignore storage errors
+            }
+          }
+          return updated;
+        });
       }
 
       // All chunks uploaded -> trigger server assembly, format verification & MySQL/SQLite persistence
       setUploadStage('processing');
-      const { data: completeData } = await api.post(`/ads/videos/uploads/${sessionUploadId}/complete`, undefined, {
-        noTimeout: true,
-        signal: controller.signal,
-      });
+      let completeData = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const resp = await api.post(`/ads/videos/uploads/${sessionUploadId}/complete`, undefined, {
+            timeout: CHUNK_TIMEOUT_MS,
+            signal: controller.signal,
+          });
+          completeData = resp.data;
+          break;
+        } catch (completeErr) {
+          const isTransient =
+            completeErr?.isTimeout ||
+            completeErr?.isNetwork ||
+            [408, 429, 502, 503, 504].includes(completeErr?.status);
+          if (completeErr?.isCanceled || !isTransient || attempt >= 2) {
+            throw completeErr;
+          }
+          await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+        }
+      }
 
       if (completeData.jobId) {
         await watchFinalizationJob(completeData.jobId);
@@ -666,7 +727,7 @@ export default function AdvertisementsPage() {
   const videosBox = useExpandableList(filteredVideos, { initialLimit: 6, sortNewest: true });
 
   const getAdminStreamUrl = (vid) =>
-    `/api/ads/videos/${vid.id}/stream?token=${encodeURIComponent(token)}&businessId=${activeBusinessId}`;
+    `/api/ads/videos/${vid.id}/stream?token=${encodeURIComponent(token)}${activeBusinessId ? `&businessId=${activeBusinessId}` : ''}`;
 
   const getStageText = () => {
     if (uploadStage === 'uploading') return t('ads.statusUploading');
@@ -732,7 +793,7 @@ export default function AdvertisementsPage() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={loadData}
+            onClick={() => loadData()}
             className="px-2.5 py-1 font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0"
           >
             {t('common.retry')}
@@ -762,12 +823,14 @@ export default function AdvertisementsPage() {
         ))}
       </div>
 
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-64 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 animate-pulse" />
-          ))}
-        </div>
+      {loading || isSorting ? (
+        <DataSkeleton
+          variant="cards"
+          mode={isSorting ? 'sorting' : 'fetching'}
+          count={6}
+          columns={3}
+          withMedia
+        />
       ) : filteredVideos.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 p-12 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
           <Film className="w-8 h-8 text-slate-400 dark:text-slate-500 mx-auto" />
@@ -1005,7 +1068,7 @@ export default function AdvertisementsPage() {
                       {uploadStage === 'completed' ? (
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                       ) : uploadStage === 'failed' || uploadStage === 'cancelled' ? (
-                        <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                        <XCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                       ) : (
                         <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600" />
                       )}
@@ -1020,7 +1083,7 @@ export default function AdvertisementsPage() {
                     <div
                       className={`h-full transition-all duration-150 ${
                         uploadStage === 'failed' || uploadStage === 'cancelled'
-                          ? 'bg-rose-600'
+                          ? 'bg-amber-600'
                           : uploadStage === 'completed'
                             ? 'bg-emerald-600'
                             : 'bg-[#0B192C] dark:bg-sky-500'
@@ -1028,6 +1091,17 @@ export default function AdvertisementsPage() {
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
+                  {modalError && (uploadStage === 'failed' || uploadStage === 'cancelled') && (
+                    <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-snug pt-0.5">
+                      {modalError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {modalError && uploadStage === 'idle' && (
+                <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-200">
+                  {modalError}
                 </div>
               )}
 

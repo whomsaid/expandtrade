@@ -79,14 +79,18 @@ export default function VideoAdPlayer({
               </span>
             )}
           </div>
-          {showBusiness && video.business_slug && (
+          {showBusiness && video.business_slug ? (
             <Link
               to={`/businesses/${video.business_slug}`}
               className="font-semibold text-sky-700 dark:text-sky-400 hover:underline whitespace-nowrap"
             >
               {video.business_name} →
             </Link>
-          )}
+          ) : showBusiness ? (
+            <span className="font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+              {video.business_name || 'BizTrade Africa'}
+            </span>
+          ) : null}
         </div>
       </div>
     </div>

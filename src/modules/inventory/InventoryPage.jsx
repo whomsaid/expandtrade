@@ -5,6 +5,7 @@ import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatDateTime, formatMoney } from '../../utils/format.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { useExpandableList } from '../../utils/listOrder.js';
 
 export default function InventoryPage() {
@@ -22,16 +23,22 @@ export default function InventoryPage() {
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const currency = workspace?.business?.currency_code || 'RWF';
   const branches = workspace?.branches || [];
 
-  const loadInventory = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadInventory = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
+      const reqConfig = signal ? { signal } : undefined;
       const [invRes, movRes] = await Promise.all([
-        api.get('/inventory'),
-        api.get('/stock-movements'),
+        api.get('/inventory', reqConfig),
+        api.get('/stock-movements', reqConfig),
       ]);
       setItems(invRes.data.items || []);
       setSummary({
@@ -40,8 +47,11 @@ export default function InventoryPage() {
         valuation: invRes.data.valuation || 0,
       });
       setMovements(movRes.data.movements || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId, activeBranchId]);
 
@@ -49,7 +59,9 @@ export default function InventoryPage() {
   const movementsBox = useExpandableList(movements, { initialLimit: 6, sortNewest: true });
 
   useEffect(() => {
-    loadInventory();
+    const controller = new AbortController();
+    loadInventory(controller.signal);
+    return () => controller.abort();
   }, [loadInventory]);
 
   const handleAdjust = async (e) => {
@@ -146,133 +158,146 @@ export default function InventoryPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('inventory.valuationLabel')}</div>
-          <div className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">{formatMoney(summary.valuation, currency)}</div>
-        </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('inventory.lowStockLabel')}</div>
-          <div className="text-xl font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-1">{summary.lowStockCount}</div>
-        </div>
-        <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500 dark:text-slate-400">{t('inventory.outOfStockLabel')}</div>
-          <div className="text-xl font-bold text-rose-700 dark:text-rose-400 tabular-nums mt-1">{summary.outOfStockCount}</div>
-        </div>
-      </div>
-
-      <div className="inline-flex p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg">
-        <button
-          type="button"
-          onClick={() => setTab('stock')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-            tab === 'stock' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          {t('inventory.tabStock', { count: items.length })}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('movements')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-            tab === 'movements' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          {t('inventory.tabMovements', { count: movements.length })}
-        </button>
-      </div>
-
-      {tab === 'stock' ? (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
-              <tr>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colProduct')}</th>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colSku')}</th>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colBranch')}</th>
-                <th className="py-3 px-4 font-semibold text-right">{t('inventory.colOnHand')}</th>
-                <th className="py-3 px-4 font-semibold text-right">{t('inventory.colMinAlert')}</th>
-                <th className="py-3 px-4 font-semibold text-right">{t('inventory.colStockValue')}</th>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colHealth')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {itemsBox.visibleItems.map((item) => {
-                const health = item.quantity <= 0 ? t('inventory.healthOut') : item.quantity <= item.min_stock ? t('inventory.healthLow') : t('inventory.healthHealthy');
-                const healthCls =
-                  item.quantity <= 0
-                    ? 'text-rose-700 dark:text-rose-400 font-semibold'
-                    : item.quantity <= item.min_stock
-                      ? 'text-amber-700 dark:text-amber-400 font-semibold'
-                      : 'text-emerald-700 dark:text-emerald-400';
-                return (
-                  <tr key={item.id}>
-                    <td className="py-3 px-4 font-semibold text-slate-900 dark:text-slate-100">{item.name}</td>
-                    <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">{item.sku}</td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{item.branch_name}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-bold text-slate-900 dark:text-slate-100">{item.quantity}</td>
-                    <td className="py-3 px-4 text-right tabular-nums text-slate-500 dark:text-slate-400">{item.min_stock}</td>
-                    <td className="py-3 px-4 text-right tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(item.quantity * item.purchase_price, currency)}</td>
-                    <td className={`py-3 px-4 ${healthCls}`}>{health}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          </div>
-          <ViewMoreFooter
-            shownCount={itemsBox.visibleItems.length}
-            totalCount={itemsBox.totalCount}
-            hasMore={itemsBox.hasMore}
-            expanded={itemsBox.expanded}
-            onToggle={itemsBox.toggle}
-          />
+      {loading && items.length === 0 && movements.length === 0 ? (
+        <div className="space-y-4">
+          <DataSkeleton variant="kpis" count={3} />
+          <DataSkeleton variant="table" rows={6} cols={tab === 'stock' ? 7 : 8} showFooter />
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
-              <tr>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colDate')}</th>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colProduct')}</th>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colBranch')}</th>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colType')}</th>
-                <th className="py-3 px-4 font-semibold text-right">{t('inventory.colChange')}</th>
-                <th className="py-3 px-4 font-semibold text-right">{t('inventory.colPrevNew')}</th>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colReason')}</th>
-                <th className="py-3 px-4 font-semibold">{t('inventory.colUser')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {movementsBox.visibleItems.map((m) => (
-                <tr key={m.id}>
-                  <td className="py-2.5 px-4 tabular-nums text-slate-500 dark:text-slate-400">{formatDateTime(m.created_at)}</td>
-                  <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">{m.product_name}</td>
-                  <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{m.branch_name}</td>
-                  <td className="py-2.5 px-4 font-mono text-slate-700 dark:text-slate-300">{m.movement_type}</td>
-                  <td className={`py-2.5 px-4 text-right tabular-nums font-semibold ${m.quantity_change >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
-                    {m.quantity_change >= 0 ? `+${m.quantity_change}` : m.quantity_change}
-                  </td>
-                  <td className="py-2.5 px-4 text-right tabular-nums text-slate-600 dark:text-slate-400">
-                    {m.previous_quantity} → {m.new_quantity}
-                  </td>
-                  <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{m.reason}</td>
-                  <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{m.user_name}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">{t('inventory.valuationLabel')}</div>
+              <div className="text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-1">{formatMoney(summary.valuation, currency)}</div>
+            </div>
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">{t('inventory.lowStockLabel')}</div>
+              <div className="text-xl font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-1">{summary.lowStockCount}</div>
+            </div>
+            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="text-xs text-slate-500 dark:text-slate-400">{t('inventory.outOfStockLabel')}</div>
+              <div className="text-xl font-bold text-rose-700 dark:text-rose-400 tabular-nums mt-1">{summary.outOfStockCount}</div>
+            </div>
           </div>
-          <ViewMoreFooter
-            shownCount={movementsBox.visibleItems.length}
-            totalCount={movementsBox.totalCount}
-            hasMore={movementsBox.hasMore}
-            expanded={movementsBox.expanded}
-            onToggle={movementsBox.toggle}
-          />
-        </div>
+
+          <div className="inline-flex p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setTab('stock')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                tab === 'stock' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {t('inventory.tabStock', { count: items.length })}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('movements')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                tab === 'movements' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {t('inventory.tabMovements', { count: movements.length })}
+            </button>
+          </div>
+
+          {tab === 'stock' ? (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
+                  <tr>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colProduct')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colSku')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colBranch')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('inventory.colOnHand')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('inventory.colMinAlert')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('inventory.colStockValue')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colHealth')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {itemsBox.totalCount === 0 ? (
+                    <tr><td colSpan={7} className="py-8 text-center text-slate-500 dark:text-slate-400">{t('common.noResults')}</td></tr>
+                  ) : itemsBox.visibleItems.map((item) => {
+                    const health = item.quantity <= 0 ? t('inventory.healthOut') : item.quantity <= item.min_stock ? t('inventory.healthLow') : t('inventory.healthHealthy');
+                    const healthCls =
+                      item.quantity <= 0
+                        ? 'text-rose-700 dark:text-rose-400 font-semibold'
+                        : item.quantity <= item.min_stock
+                          ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                          : 'text-emerald-700 dark:text-emerald-400';
+                    return (
+                      <tr key={item.id}>
+                        <td className="py-3 px-4 font-semibold text-slate-900 dark:text-slate-100">{item.name}</td>
+                        <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400">{item.sku}</td>
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{item.branch_name}</td>
+                        <td className="py-3 px-4 text-right tabular-nums font-bold text-slate-900 dark:text-slate-100">{item.quantity}</td>
+                        <td className="py-3 px-4 text-right tabular-nums text-slate-500 dark:text-slate-400">{item.min_stock}</td>
+                        <td className="py-3 px-4 text-right tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(item.quantity * item.purchase_price, currency)}</td>
+                        <td className={`py-3 px-4 ${healthCls}`}>{health}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              </div>
+              <ViewMoreFooter
+                visibleCount={itemsBox.visibleCount}
+                totalCount={itemsBox.totalCount}
+                initialLimit={6}
+                expanded={itemsBox.expanded}
+                onToggle={itemsBox.toggleExpanded}
+              />
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
+                  <tr>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colDate')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colProduct')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colBranch')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colType')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('inventory.colChange')}</th>
+                    <th className="py-3 px-4 font-semibold text-right">{t('inventory.colPrevNew')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colReason')}</th>
+                    <th className="py-3 px-4 font-semibold">{t('inventory.colUser')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {movementsBox.totalCount === 0 ? (
+                    <tr><td colSpan={8} className="py-8 text-center text-slate-500 dark:text-slate-400">{t('common.noResults')}</td></tr>
+                  ) : movementsBox.visibleItems.map((m) => (
+                    <tr key={m.id}>
+                      <td className="py-2.5 px-4 tabular-nums text-slate-500 dark:text-slate-400">{formatDateTime(m.created_at)}</td>
+                      <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">{m.product_name}</td>
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{m.branch_name}</td>
+                      <td className="py-2.5 px-4 font-mono text-slate-700 dark:text-slate-300">{m.movement_type}</td>
+                      <td className={`py-2.5 px-4 text-right tabular-nums font-semibold ${m.quantity_change >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+                        {m.quantity_change >= 0 ? `+${m.quantity_change}` : m.quantity_change}
+                      </td>
+                      <td className="py-2.5 px-4 text-right tabular-nums text-slate-600 dark:text-slate-400">
+                        {m.previous_quantity} → {m.new_quantity}
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{m.reason}</td>
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{m.user_name}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+              <ViewMoreFooter
+                visibleCount={movementsBox.visibleCount}
+                totalCount={movementsBox.totalCount}
+                initialLimit={6}
+                expanded={movementsBox.expanded}
+                onToggle={movementsBox.toggleExpanded}
+              />
+            </div>
+          )}
+        </>
       )}
 
       {/* Adjust Stock Modal */}

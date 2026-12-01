@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Component, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
@@ -8,51 +8,54 @@ import GlobalWatermark from './components/GlobalWatermark.jsx';
 import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
 import RouteSeoManager from './components/RouteSeoManager.jsx';
 import QuickSearchModal from './components/QuickSearchModal.jsx';
+import DataSkeleton from './components/DataSkeleton.jsx';
 import AppLayout from './layouts/AppLayout.jsx';
+import { clearLazyReloadFlag, lazyWithRetry } from './utils/lazyWithRetry.js';
 import { scheduleIdleTask, warmupCoreRoutes } from './utils/routePrefetch.js';
-const HomePage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.HomePage })));
-const AboutPage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.AboutPage })));
-const FeaturesPage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.FeaturesPage })));
-const PricingPage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PricingPage })));
-const ContactPage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.ContactPage })));
-const LegalPage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.LegalPage })));
-const PublicBusinessesPage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PublicBusinessesPage })));
-const PublicBusinessDetailPage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PublicBusinessDetailPage })));
-const TrackOrderPage = lazy(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.TrackOrderPage })));
-const PublicJobsPage = lazy(() => import('./pages/JobsPages.jsx').then((m) => ({ default: m.PublicJobsPage })));
-const PublicJobDetailPage = lazy(() => import('./pages/JobsPages.jsx').then((m) => ({ default: m.PublicJobDetailPage })));
-const LoginPage = lazy(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.LoginPage })));
-const RegisterPage = lazy(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.RegisterPage })));
-const ActivateAccountPage = lazy(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.ActivateAccountPage })));
-const CompleteProfilePage = lazy(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.CompleteProfilePage })));
-const ForceChangePasswordPage = lazy(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.ForceChangePasswordPage })));
-const ForgotPasswordPage = lazy(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.ForgotPasswordPage })));
-const BusinessOnboardingPage = lazy(() => import('./modules/onboarding/BusinessOnboardingPage.jsx'));
+const HomePage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.HomePage })));
+const AboutPage = lazyWithRetry(() => import('./pages/AboutPage.jsx'));
+const FeaturesPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.FeaturesPage })));
+const PricingPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PricingPage })));
+const ContactPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.ContactPage })));
+const LegalPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.LegalPage })));
+const TermsOfServicePage = lazyWithRetry(() => import('./pages/TermsOfServicePage.jsx'));
+const PublicBusinessesPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PublicBusinessesPage })));
+const PublicBusinessDetailPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PublicBusinessDetailPage })));
+const TrackOrderPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.TrackOrderPage })));
+const PublicJobsPage = lazyWithRetry(() => import('./pages/JobsPages.jsx').then((m) => ({ default: m.PublicJobsPage })));
+const PublicJobDetailPage = lazyWithRetry(() => import('./pages/JobsPages.jsx').then((m) => ({ default: m.PublicJobDetailPage })));
+const LoginPage = lazyWithRetry(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazyWithRetry(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.RegisterPage })));
+const ActivateAccountPage = lazyWithRetry(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.ActivateAccountPage })));
+const CompleteProfilePage = lazyWithRetry(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.CompleteProfilePage })));
+const ForceChangePasswordPage = lazyWithRetry(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.ForceChangePasswordPage })));
+const ForgotPasswordPage = lazyWithRetry(() => import('./pages/AuthPages.jsx').then((m) => ({ default: m.ForgotPasswordPage })));
+const BusinessOnboardingPage = lazyWithRetry(() => import('./modules/onboarding/BusinessOnboardingPage.jsx'));
 
-const CustomerPortalPage = lazy(() => import('./modules/customer/CustomerPortalPage.jsx'));
-const JobApplicationFormPage = lazy(() => import('./modules/customer/JobApplicationFormPage.jsx'));
-const DashboardPage = lazy(() => import('./modules/dashboard/DashboardPage.jsx'));
-const ProductsPage = lazy(() => import('./modules/products/ProductsPage.jsx'));
-const InventoryPage = lazy(() => import('./modules/inventory/InventoryPage.jsx'));
-const PosPage = lazy(() => import('./modules/pos/PosPage.jsx'));
-const SalesPage = lazy(() => import('./modules/sales/SalesPage.jsx'));
-const OrdersPage = lazy(() => import('./modules/orders/OrdersPage.jsx'));
-const CustomersPage = lazy(() => import('./modules/customers/CustomersPage.jsx'));
-const SuppliersPage = lazy(() => import('./modules/suppliers/SuppliersPage.jsx'));
-const PurchasesPage = lazy(() => import('./modules/purchases/PurchasesPage.jsx'));
-const FinancePage = lazy(() => import('./modules/finance/FinancePage.jsx'));
-const PayrollPage = lazy(() => import('./modules/payroll/PayrollPage.jsx'));
-const MyPayrollPage = lazy(() => import('./modules/payroll/MyPayrollPage.jsx'));
-const EmployeesPage = lazy(() => import('./modules/employees/EmployeesPage.jsx'));
-const BranchesPage = lazy(() => import('./modules/branches/BranchesPage.jsx'));
-const TasksPage = lazy(() => import('./modules/tasks/TasksPage.jsx'));
-const ReportsPage = lazy(() => import('./modules/reports/ReportsPage.jsx'));
-const AiAssistantPage = lazy(() => import('./modules/ai/AiAssistantPage.jsx'));
-const NotificationsPage = lazy(() => import('./modules/notifications/NotificationsPage.jsx'));
-const SettingsPage = lazy(() => import('./modules/settings/SettingsPage.jsx'));
-const SuperAdminPage = lazy(() => import('./modules/admin/SuperAdminPage.jsx'));
-const AdvertisementsPage = lazy(() => import('./modules/ads/AdvertisementsPage.jsx'));
-const RecruitmentPage = lazy(() => import('./modules/recruitment/RecruitmentPage.jsx'));
+const CustomerPortalPage = lazyWithRetry(() => import('./modules/customer/CustomerPortalPage.jsx'));
+const JobApplicationFormPage = lazyWithRetry(() => import('./modules/customer/JobApplicationFormPage.jsx'));
+const DashboardPage = lazyWithRetry(() => import('./modules/dashboard/DashboardPage.jsx'));
+const ProductsPage = lazyWithRetry(() => import('./modules/products/ProductsPage.jsx'));
+const InventoryPage = lazyWithRetry(() => import('./modules/inventory/InventoryPage.jsx'));
+const PosPage = lazyWithRetry(() => import('./modules/pos/PosPage.jsx'));
+const SalesPage = lazyWithRetry(() => import('./modules/sales/SalesPage.jsx'));
+const OrdersPage = lazyWithRetry(() => import('./modules/orders/OrdersPage.jsx'));
+const CustomersPage = lazyWithRetry(() => import('./modules/customers/CustomersPage.jsx'));
+const SuppliersPage = lazyWithRetry(() => import('./modules/suppliers/SuppliersPage.jsx'));
+const PurchasesPage = lazyWithRetry(() => import('./modules/purchases/PurchasesPage.jsx'));
+const FinancePage = lazyWithRetry(() => import('./modules/finance/FinancePage.jsx'));
+const PayrollPage = lazyWithRetry(() => import('./modules/payroll/PayrollPage.jsx'));
+const MyPayrollPage = lazyWithRetry(() => import('./modules/payroll/MyPayrollPage.jsx'));
+const EmployeesPage = lazyWithRetry(() => import('./modules/employees/EmployeesPage.jsx'));
+const BranchesPage = lazyWithRetry(() => import('./modules/branches/BranchesPage.jsx'));
+const TasksPage = lazyWithRetry(() => import('./modules/tasks/TasksPage.jsx'));
+const ReportsPage = lazyWithRetry(() => import('./modules/reports/ReportsPage.jsx'));
+const AiAssistantPage = lazyWithRetry(() => import('./modules/ai/AiAssistantPage.jsx'));
+const NotificationsPage = lazyWithRetry(() => import('./modules/notifications/NotificationsPage.jsx'));
+const SettingsPage = lazyWithRetry(() => import('./modules/settings/SettingsPage.jsx'));
+const SuperAdminPage = lazyWithRetry(() => import('./modules/admin/SuperAdminPage.jsx'));
+const AdvertisementsPage = lazyWithRetry(() => import('./modules/ads/AdvertisementsPage.jsx'));
+const RecruitmentPage = lazyWithRetry(() => import('./modules/recruitment/RecruitmentPage.jsx'));
 
 class AppErrorBoundary extends Component {
   constructor(props) {
@@ -64,6 +67,16 @@ class AppErrorBoundary extends Component {
     return { hasError: true };
   }
 
+  componentDidCatch(error) {
+    console.error('[AppErrorBoundary]', error);
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
   render() {
     if (this.state.hasError) {
       return (
@@ -73,13 +86,28 @@ class AppErrorBoundary extends Component {
             <p className="text-sm text-slate-600 dark:text-slate-300">
               A temporary display error occurred while loading this page.
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors"
-            >
-              Reload Page
-            </button>
+            <div className="flex items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  clearLazyReloadFlag();
+                  this.setState({ hasError: false });
+                }}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+              >
+                Try Again
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearLazyReloadFlag();
+                  window.location.reload();
+                }}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors"
+              >
+                Reload Page
+              </button>
+            </div>
           </div>
         </div>
       );
@@ -93,16 +121,12 @@ function AuthLoadingScreen() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950" aria-busy="true" aria-label={t('common.loading')}>
       <div className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 flex items-center justify-between">
-        <div className="h-5 w-32 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
-        <div className="h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
+        <div className="h-5 w-32 rounded skeleton-shimmer" />
+        <div className="h-7 w-24 rounded-lg skeleton-shimmer" />
       </div>
-      <div className="max-w-7xl w-full mx-auto px-6 py-10 space-y-6">
-        <div className="h-8 w-64 rounded bg-slate-200 dark:bg-slate-800 animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-44 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse" />
-          ))}
-        </div>
+      <div className="max-w-7xl w-full mx-auto px-6 py-8 space-y-6">
+        <div className="h-7 w-60 rounded skeleton-shimmer" />
+        <DataSkeleton variant="dashboard" />
       </div>
     </div>
   );
@@ -362,7 +386,7 @@ function AppShell({ searchOpen, setSearchOpen }) {
           </a>
         </div>
       )}
-      <AppErrorBoundary>
+      <AppErrorBoundary resetKey={location.pathname}>
         <Suspense fallback={<AuthLoadingScreen />}>
           <div key={isAppWorkspaceRoute ? 'app-shell' : location.pathname} className={isAppWorkspaceRoute ? '' : 'animate-page-enter'}>
             <Routes>
@@ -385,7 +409,7 @@ function AppShell({ searchOpen, setSearchOpen }) {
               <Route path="/pricing" element={<PricingPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/track-order" element={<TrackOrderPage />} />
-              <Route path="/terms" element={<LegalPage type="terms" />} />
+              <Route path="/terms" element={<TermsOfServicePage />} />
               <Route path="/privacy" element={<LegalPage type="privacy" />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />

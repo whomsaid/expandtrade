@@ -4,6 +4,7 @@ import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatDateTime } from '../../utils/format.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { useExpandableList } from '../../utils/listOrder.js';
 
 export default function NotificationsPage() {
@@ -20,13 +21,23 @@ export default function NotificationsPage() {
   const [saved, setSaved] = useState('');
   const [error, setError] = useState('');
   const [busyAction, setBusyAction] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const notificationsBox = useExpandableList(notifications, { initialLimit: 6, sortNewest: true });
 
   useEffect(() => {
-    api.get('/notifications').then((res) => {
-      if (res.data.preferences) setPrefs(res.data.preferences);
-    }).catch(() => {});
+    const controller = new AbortController();
+    setLoading(true);
+    api
+      .get('/notifications', { signal: controller.signal })
+      .then((res) => {
+        if (res.data.preferences) setPrefs(res.data.preferences);
+      })
+      .catch(() => {})
+      .finally(() => {
+        setLoading(false);
+      });
+    return () => controller.abort();
   }, []);
 
   const handleMarkAll = async () => {
@@ -71,7 +82,9 @@ export default function NotificationsPage() {
 
         {error && <div className="p-2.5 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded">{error}</div>}
 
-        {notificationsBox.totalCount === 0 ? (
+        {loading && notificationsBox.totalCount === 0 ? (
+          <DataSkeleton variant="list" rows={5} className="border-0 rounded-none" />
+        ) : notificationsBox.totalCount === 0 ? (
           <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">{t('notifications.empty')}</div>
         ) : (
           <div>
@@ -87,11 +100,11 @@ export default function NotificationsPage() {
               ))}
             </div>
             <ViewMoreFooter
-              shownCount={notificationsBox.visibleItems.length}
+              visibleCount={notificationsBox.visibleCount}
               totalCount={notificationsBox.totalCount}
-              hasMore={notificationsBox.hasMore}
+              initialLimit={6}
               expanded={notificationsBox.expanded}
-              onToggle={notificationsBox.toggle}
+              onToggle={notificationsBox.toggleExpanded}
             />
           </div>
         )}

@@ -1,47 +1,35 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../context/ThemeContext.jsx';
 
-const OPTIONS = [
-  { value: 'light', labelKey: 'theme.light', icon: Sun },
-  { value: 'dark', labelKey: 'theme.dark', icon: Moon },
-  { value: 'system', labelKey: 'theme.system', icon: Monitor },
-];
-
 export default function ThemeSelector({ compact = false, showLabels = false, className = '' }) {
   const { t } = useTranslation();
-  const { themePreference, setTheme } = useTheme();
+  const { resolvedTheme, toggleTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+
+  const targetActionLabel = isDark ? t('theme.switchToLight') : t('theme.switchToDark');
+  const targetShortLabel = isDark ? t('theme.light') : t('theme.dark');
+  const Icon = isDark ? Sun : Moon;
 
   return (
-    <div
-      role="group"
-      aria-label={t('theme.ariaLabel')}
-      className={`inline-flex items-center p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 ${className}`}
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={targetActionLabel}
+      aria-pressed={isDark}
+      title={targetActionLabel}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+        compact ? 'p-1.5 text-xs' : 'px-3.5 py-2 text-xs'
+      } ${className}`}
     >
-      {OPTIONS.map((opt) => {
-        const Icon = opt.icon;
-        const active = themePreference === opt.value;
-        const label = t(opt.labelKey);
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => setTheme(opt.value)}
-            title={`${label} ${t('theme.titleSuffix')}`}
-            aria-pressed={active}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-all duration-150 whitespace-nowrap ${
-              compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'
-            } ${
-              active
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            {(showLabels || !compact) && <span className={showLabels ? 'inline' : 'hidden sm:inline'}>{label}</span>}
-          </button>
-        );
-      })}
-    </div>
+      <Icon
+        className={`w-4 h-4 shrink-0 ${
+          isDark ? 'text-amber-400' : 'text-slate-700'
+        }`}
+      />
+      {(showLabels || !compact) && (
+        <span>{showLabels ? targetActionLabel : targetShortLabel}</span>
+      )}
+    </button>
   );
 }

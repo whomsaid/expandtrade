@@ -7,6 +7,7 @@ import StatusBadge from '../../components/StatusBadge.jsx';
 import UserAvatar from '../../components/UserAvatar.jsx';
 import WhatsAppContactButton from '../../components/WhatsAppContactButton.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 
@@ -34,24 +35,33 @@ export default function EmployeesPage() {
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const currency = workspace?.business?.currency_code || 'RWF';
   const employeeRoles = roles.filter((r) => ALLOWED_EMPLOYEE_ROLE_CODES.includes(r.code));
 
-  const loadData = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadData = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
+      const reqConfig = signal ? { signal } : undefined;
       const [mRes, rRes, bRes] = await Promise.all([
-        api.get('/members'),
-        api.get('/roles'),
-        api.get('/branches'),
+        api.get('/members', reqConfig),
+        api.get('/roles', reqConfig),
+        api.get('/branches', reqConfig),
       ]);
       setMembers(mRes.data.members || []);
       setInvitations(mRes.data.invitations || []);
       setRoles(rRes.data.roles || []);
       setBranches(bRes.data.branches || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId]);
 
@@ -59,7 +69,9 @@ export default function EmployeesPage() {
   const invitationsBox = useExpandableList(invitations, { initialLimit: 5, sortNewest: true });
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   const handleInvite = async (e) => {
@@ -138,6 +150,14 @@ export default function EmployeesPage() {
         </div>
       )}
 
+      {loading && members.length === 0 ? (
+        <DataSkeleton
+          variant="table"
+          rows={6}
+          cols={hasPermission('employees.manage') ? 7 : 6}
+          showFooter
+        />
+      ) : (
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
@@ -217,13 +237,14 @@ export default function EmployeesPage() {
         </table>
         </div>
         <ViewMoreFooter
-          shownCount={membersBox.visibleItems.length}
+          visibleCount={membersBox.visibleCount}
           totalCount={membersBox.totalCount}
-          hasMore={membersBox.hasMore}
+          initialLimit={6}
           expanded={membersBox.expanded}
-          onToggle={membersBox.toggle}
+          onToggle={membersBox.toggleExpanded}
         />
       </div>
+      )}
 
       {invitationsBox.totalCount > 0 && (
         <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
@@ -241,11 +262,11 @@ export default function EmployeesPage() {
             ))}
           </div>
           <ViewMoreFooter
-            shownCount={invitationsBox.visibleItems.length}
+            visibleCount={invitationsBox.visibleCount}
             totalCount={invitationsBox.totalCount}
-            hasMore={invitationsBox.hasMore}
+            initialLimit={5}
             expanded={invitationsBox.expanded}
-            onToggle={invitationsBox.toggle}
+            onToggle={invitationsBox.toggleExpanded}
           />
         </div>
       )}

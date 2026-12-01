@@ -257,3 +257,62 @@ export function requirePermission(permKey) {
     next();
   };
 }
+
+export async function requireBusinessOrPlatformAdmin(req, res, next) {
+  try {
+    if (req.user?.must_change_password) {
+      return res.status(403).json({
+        error: 'Temporary password must be changed immediately before accessing the application.',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+    }
+
+    const rawBusinessId =
+      req.headers['x-business-id'] ||
+      req.params.businessId ||
+      req.query.businessId ||
+      req.body?.business_id;
+    const hasExplicitBusinessId =
+      rawBusinessId !== undefined &&
+      rawBusinessId !== null &&
+      String(rawBusinessId).trim() !== '';
+
+    if (hasExplicitBusinessId || !req.user?.is_platform_admin) {
+      return requireBusiness(req, res, next);
+    }
+
+    const activeOrLatestBusiness = await queryOne(
+      `SELECT id
+       FROM businesses
+       WHERE status != 'deleted' AND deleted_at IS NULL
+       ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, id DESC
+       LIMIT 1`
+    );
+
+    if (activeOrLatestBusiness?.id) {
+      return requireBusiness(req, res, next);
+    }
+
+    req.business = null;
+    req.businessId = null;
+    req.branchId = null;
+    req.membership = {
+      id: 0,
+      business_id: null,
+      user_id: req.user.id,
+      role_id: 0,
+      assigned_branch_id: null,
+      all_branches_access: 1,
+      job_title: 'Platform Super Admin',
+      status: 'active',
+      role_code: 'platform_super_admin',
+      role_name: 'PSACC Super Admin',
+      is_super_admin_override: true,
+    };
+    req.permissions = await getAllPermissionKeys();
+    req.isPlatformAiMode = true;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}

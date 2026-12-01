@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Coins, GitBranch, 
 import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { AFRICAN_COUNTRIES, BUSINESS_CATEGORIES, PAYMENT_METHOD_LABELS, RWANDA_PROVINCES, getPaymentMethodLabel } from '../../utils/format.js';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 const STEP_KEYS = ['identity', 'branch', 'finance', 'readiness'];
 
@@ -62,15 +63,17 @@ export default function BusinessOnboardingPage() {
 
   const [initialCategory, setInitialCategory] = useState('General Merchandise');
 
-  const loadOnboardingState = useCallback(async () => {
+  const loadOnboardingState = useCallback(async (signal) => {
     if (!activeBusinessId) {
       setLoading(false);
       return;
     }
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
     setLoading(true);
     setError('');
     try {
-      const { data } = await api.get('/businesses/current/onboarding');
+      const { data } = await api.get('/businesses/current/onboarding', { signal: reqSignal });
+      if (reqSignal?.aborted) return;
       const biz = data.business || {};
       const br = data.mainBranch || {};
       const st = data.settings || {};
@@ -128,14 +131,20 @@ export default function BusinessOnboardingPage() {
         setCurrentStep(firstIncomplete >= 0 ? firstIncomplete : 3);
       }
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) {
+        setError(err.message);
+      }
     } finally {
-      setLoading(false);
+      if (!reqSignal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [activeBusinessId]);
 
   useEffect(() => {
-    loadOnboardingState();
+    const controller = new AbortController();
+    loadOnboardingState(controller.signal);
+    return () => controller.abort();
   }, [loadOnboardingState]);
 
   const handleCountryChange = (countryName) => {
@@ -215,8 +224,8 @@ export default function BusinessOnboardingPage() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto py-8 text-xs text-slate-500 dark:text-slate-400">
-        {t('common.loadingData')}
+      <div className="max-w-3xl mx-auto py-8">
+        <DataSkeleton variant="detail" />
       </div>
     );
   }

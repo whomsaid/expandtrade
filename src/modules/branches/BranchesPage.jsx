@@ -5,6 +5,7 @@ import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatMoney, RWANDA_PROVINCES } from '../../utils/format.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { useExpandableList } from '../../utils/listOrder.js';
 
 export default function BranchesPage() {
@@ -16,23 +17,33 @@ export default function BranchesPage() {
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadBranches = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadBranches = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
-      const { data } = await api.get('/branches');
+      const { data } = await api.get('/branches', signal ? { signal } : undefined);
       setBranches(data.branches || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId]);
 
   const branchesBox = useExpandableList(branches, { initialLimit: 6, sortNewest: true });
 
   useEffect(() => {
-    loadBranches();
+    const controller = new AbortController();
+    loadBranches(controller.signal);
+    return () => controller.abort();
   }, [loadBranches]);
 
   const handleCreate = async (e) => {
@@ -70,6 +81,9 @@ export default function BranchesPage() {
 
       {error && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">{error}</div>}
 
+      {loading && branches.length === 0 ? (
+        <DataSkeleton variant="cards" count={3} columns={3} />
+      ) : (
       <div className="space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {branchesBox.visibleItems.map((b) => (
@@ -101,15 +115,16 @@ export default function BranchesPage() {
         {branchesBox.hasMore || branchesBox.expanded ? (
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <ViewMoreFooter
-              shownCount={branchesBox.visibleItems.length}
+              visibleCount={branchesBox.visibleCount}
               totalCount={branchesBox.totalCount}
-              hasMore={branchesBox.hasMore}
+              initialLimit={6}
               expanded={branchesBox.expanded}
-              onToggle={branchesBox.toggle}
+              onToggle={branchesBox.toggleExpanded}
             />
           </div>
         ) : null}
       </div>
+      )}
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">

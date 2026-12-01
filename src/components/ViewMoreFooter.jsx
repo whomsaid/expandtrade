@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 export default function ViewMoreFooter({
   totalCount = 0,
-  visibleCount = 0,
+  visibleCount,
+  shownCount,
   initialLimit = 5,
   expanded = false,
   onToggle,
@@ -13,14 +14,18 @@ export default function ViewMoreFooter({
 
   if (totalCount <= initialLimit) return null;
 
-  const remaining = Math.max(0, totalCount - visibleCount);
+  const resolvedVisible =
+    visibleCount !== undefined && visibleCount !== null
+      ? Number(visibleCount)
+      : Number(shownCount || 0);
+  const remaining = Math.max(0, totalCount - resolvedVisible);
 
   return (
     <div
       className={`px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2 text-xs ${className}`}
     >
       <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-        {t('common.showingOf', { shown: visibleCount, total: totalCount })}
+        {t('common.showingOf', { shown: resolvedVisible, total: totalCount })}
       </span>
       <button
         type="button"

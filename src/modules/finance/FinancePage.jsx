@@ -5,6 +5,7 @@ import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatDate, formatMoney, getPaymentMethodLabel, PAYMENT_METHOD_LABELS } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 
@@ -26,23 +27,32 @@ export default function FinancePage() {
   const [approvingId, setApprovingId] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [receiptPreview, setReceiptPreview] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadFinance = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadFinance = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
+      const reqConfig = signal ? { signal } : undefined;
       const [sumRes, expRes, incRes] = await Promise.all([
-        api.get('/finance/summary'),
-        api.get('/finance/expenses'),
-        api.get('/finance/income'),
+        api.get('/finance/summary', reqConfig),
+        api.get('/finance/expenses', reqConfig),
+        api.get('/finance/income', reqConfig),
       ]);
       setSummary(sumRes.data);
       setExpenses(expRes.data.expenses || []);
       setCategories(expRes.data.categories || []);
       setIncome(incRes.data.income || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId]);
 
@@ -50,7 +60,9 @@ export default function FinancePage() {
   const incomeBox = useExpandableList(income, { initialLimit: 6, sortNewest: true });
 
   useEffect(() => {
-    loadFinance();
+    const controller = new AbortController();
+    loadFinance(controller.signal);
+    return () => controller.abort();
   }, [loadFinance]);
 
   useEffect(() => {
@@ -188,6 +200,10 @@ export default function FinancePage() {
         </button>
       </div>
 
+      {tab === 'pnl' && loading && !summary && (
+        <DataSkeleton variant="cards" count={2} columns={2} />
+      )}
+
       {tab === 'pnl' && summary && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 text-sm tabular-nums">
@@ -217,6 +233,14 @@ export default function FinancePage() {
       )}
 
       {tab === 'expenses' && (
+        loading && expenses.length === 0 ? (
+          <DataSkeleton
+            variant="table"
+            rows={6}
+            cols={hasPermission('finance.approve') ? 8 : 7}
+            showFooter
+          />
+        ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -233,7 +257,9 @@ export default function FinancePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {expensesBox.visibleItems.map((ex) => (
+              {expensesBox.totalCount === 0 ? (
+                <tr><td colSpan={hasPermission('finance.approve') ? 8 : 7} className="py-8 text-center text-slate-500 dark:text-slate-400">{t('common.noResults')}</td></tr>
+              ) : expensesBox.visibleItems.map((ex) => (
                 <tr key={ex.id}>
                   <td className="py-3 px-4 tabular-nums text-slate-500 dark:text-slate-400">{formatDate(ex.expense_date)}</td>
                   <td className="py-3 px-4">
@@ -269,16 +295,20 @@ export default function FinancePage() {
           </table>
           </div>
           <ViewMoreFooter
-            shownCount={expensesBox.visibleItems.length}
+            visibleCount={expensesBox.visibleCount}
             totalCount={expensesBox.totalCount}
-            hasMore={expensesBox.hasMore}
+            initialLimit={6}
             expanded={expensesBox.expanded}
-            onToggle={expensesBox.toggle}
+            onToggle={expensesBox.toggleExpanded}
           />
         </div>
+        )
       )}
 
       {tab === 'income' && (
+        loading && income.length === 0 ? (
+          <DataSkeleton variant="table" rows={6} cols={6} showFooter />
+        ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -311,13 +341,14 @@ export default function FinancePage() {
           </table>
           </div>
           <ViewMoreFooter
-            shownCount={incomeBox.visibleItems.length}
+            visibleCount={incomeBox.visibleCount}
             totalCount={incomeBox.totalCount}
-            hasMore={incomeBox.hasMore}
+            initialLimit={6}
             expanded={incomeBox.expanded}
-            onToggle={incomeBox.toggle}
+            onToggle={incomeBox.toggleExpanded}
           />
         </div>
+        )
       )}
 
       {showExpenseModal && (

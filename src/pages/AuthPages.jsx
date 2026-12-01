@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { validatePasswordStrength } from '../utils/passwordPolicy.js';
 import { normalizePhoneClient } from '../utils/phone.js';
+import DataSkeleton from '../components/DataSkeleton.jsx';
 
 function sanitizeRedirect(raw) {
   if (!raw || typeof raw !== 'string') return '';
@@ -731,7 +732,7 @@ export function ActivateAccountPage() {
           {error && <div className="p-3 text-xs font-medium text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg">{error}</div>}
 
           {loading ? (
-            <div className="text-xs text-slate-500 dark:text-slate-400 py-4">{t('auth.validatingInvite')}</div>
+            <DataSkeleton variant="list" count={2} label={t('auth.validatingInvite')} />
           ) : !preview ? (
             <form onSubmit={handleLoadToken} className="space-y-4">
               <div>

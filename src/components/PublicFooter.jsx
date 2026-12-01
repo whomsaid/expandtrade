@@ -103,10 +103,15 @@ export default function PublicFooter() {
       </div>
 
       <div className="border-t border-slate-800">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <span>© {new Date().getFullYear()} {config.platform_name || 'BizTrade Africa'}. {t('common.allRightsReserved')}</span>
-          <span>
-            {t('common.developedBy')} <span className="font-semibold text-slate-300">softworld</span> · {t('footer.bottomRight')}
+        <div className="max-w-7xl mx-auto px-6 py-5 grid grid-cols-1 md:grid-cols-3 items-center gap-3 text-xs text-slate-500">
+          <span className="text-center md:text-left">
+            © {new Date().getFullYear()} {config.platform_name || 'BizTrade Africa'}. {t('common.allRightsReserved')}
+          </span>
+          <span className="text-center text-slate-400">
+            {t('common.developedBy')} <span className="font-semibold tracking-wide text-white">SOFTWORLD</span>
+          </span>
+          <span className="text-center md:text-right">
+            {t('footer.bottomRight')}
           </span>
         </div>
       </div>

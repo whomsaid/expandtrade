@@ -9,12 +9,15 @@ import { useExpandableList } from '../../utils/listOrder.js';
 import UserAvatar from '../../components/UserAvatar.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import WhatsAppContactButton from '../../components/WhatsAppContactButton.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 export default function CustomersPage() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const { activeBusinessId, workspace, hasPermission } = useAuth();
   const [customers, setCustomers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [showCreate, setShowCreate] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -49,13 +52,20 @@ export default function CustomersPage() {
     return map[type] || type;
   };
 
-  const loadCustomers = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadCustomers = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
-      const { data } = await api.get('/customers', { params: { search } });
+      const { data } = await api.get('/customers', { params: { search }, signal });
       setCustomers(data.customers || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err.isCanceled) setError(err.message);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
   }, [activeBusinessId, search]);
 
@@ -65,7 +75,9 @@ export default function CustomersPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    loadCustomers();
+    const ctrl = new AbortController();
+    loadCustomers(ctrl.signal);
+    return () => ctrl.abort();
   }, [loadCustomers]);
 
   const handleCreate = async (e) => {
@@ -87,11 +99,14 @@ export default function CustomersPage() {
 
   const openProfile = async (c) => {
     setSelected(c);
+    setLoadingHistory(true);
     try {
       const { data } = await api.get(`/customers/${c.id}/history`);
       setHistory({ sales: data.sales || [], notes: data.notes || [] });
     } catch (err) {
-      setError(err.message);
+      if (!err.isCanceled) setError(err.message);
+    } finally {
+      setLoadingHistory(false);
     }
   };
 
@@ -134,52 +149,68 @@ export default function CustomersPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
-                <tr>
-                  <th className="py-3 px-4 font-semibold">{t('customers.colCustomer')}</th>
-                  <th className="py-3 px-4 font-semibold">{t('customers.colType')}</th>
-                  <th className="py-3 px-4 font-semibold text-right">{t('customers.colLoyaltyPts')}</th>
-                  <th className="py-3 px-4 font-semibold text-right">{t('customers.colOutstanding')}</th>
-                  <th className="py-3 px-4 font-semibold text-right">{t('customers.colProfile')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {customersBox.visibleItems.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2.5">
-                        <UserAvatar src={c.avatar_url} name={c.full_name} size="sm" />
-                        <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">{c.full_name}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{c.phone}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{getCustomerTypeLabel(c.customer_type)}</td>
-                    <td className="py-3 px-4 text-right tabular-nums text-slate-700 dark:text-slate-300">{c.loyalty_points}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold text-rose-700 dark:text-rose-400">{formatMoney(c.outstanding_balance, currency)}</td>
-                    <td className="py-3 px-4 text-right">
-                      <button type="button" onClick={() => openProfile(c)} className="text-sky-700 dark:text-sky-400 hover:underline font-medium">{t('customers.view')}</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <ViewMoreFooter
-            totalCount={customersBox.totalCount}
-            visibleCount={customersBox.visibleCount}
-            initialLimit={6}
-            expanded={customersBox.expanded}
-            onToggle={customersBox.toggleExpanded}
-          />
+          {loading ? (
+            <DataSkeleton variant="table" rows={6} cols={5} showFooter className="border-0 rounded-none" />
+          ) : (
+            <>
+              <div className="overflow-x-auto animate-fade-in">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">{t('customers.colCustomer')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('customers.colType')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('customers.colLoyaltyPts')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('customers.colOutstanding')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('customers.colProfile')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {customersBox.totalCount === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                          {t('common.noResults')}
+                        </td>
+                      </tr>
+                    ) : (
+                      customersBox.visibleItems.map((c) => (
+                        <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-2.5">
+                              <UserAvatar src={c.avatar_url} name={c.full_name} size="sm" />
+                              <div className="min-w-0">
+                                <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">{c.full_name}</div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{c.phone}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{getCustomerTypeLabel(c.customer_type)}</td>
+                          <td className="py-3 px-4 text-right tabular-nums text-slate-700 dark:text-slate-300">{c.loyalty_points}</td>
+                          <td className="py-3 px-4 text-right tabular-nums font-semibold text-rose-700 dark:text-rose-400">{formatMoney(c.outstanding_balance, currency)}</td>
+                          <td className="py-3 px-4 text-right">
+                            <button type="button" onClick={() => openProfile(c)} className="text-sky-700 dark:text-sky-400 hover:underline font-medium">{t('customers.view')}</button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <ViewMoreFooter
+                totalCount={customersBox.totalCount}
+                visibleCount={customersBox.visibleCount}
+                initialLimit={6}
+                expanded={customersBox.expanded}
+                onToggle={customersBox.toggleExpanded}
+              />
+            </>
+          )}
         </div>
 
         <div className="lg:col-span-5 bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4">
           {!selected ? (
             <div className="text-xs text-slate-500 dark:text-slate-400 py-10 text-center">{t('customers.selectPrompt')}</div>
+          ) : loadingHistory ? (
+            <DataSkeleton variant="detail" className="border-0 p-0" />
           ) : (
             <>
               <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center justify-between gap-3">

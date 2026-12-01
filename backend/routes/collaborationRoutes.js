@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { body } from 'express-validator';
 import { execute, query, queryOne, roundMoney, transaction } from '../config/db.js';
 import { authenticate, invalidateUserAuthCache, requirePlatformAdmin, requireProfileImage } from '../middleware/auth.js';
-import { invalidateBusinessTenantCache, requireBusiness, requirePermission } from '../middleware/tenant.js';
+import { invalidateBusinessTenantCache, requireBusiness, requireBusinessOrPlatformAdmin, requirePermission } from '../middleware/tenant.js';
 import { cleanupMulterFiles, imageUpload, platformLogoUpload, removeUploadedFile, verifyFileNonEmpty, verifyImageSignature, verifyPlatformLogoFile } from '../middleware/upload.js';
 import { validateRequest } from '../middleware/errorHandler.js';
 import { createNotification, emitToBusiness, logAudit } from '../services/auditService.js';
@@ -311,9 +311,11 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
     const baseParams = filterBranchId ? [req.businessId, filterBranchId] : [req.businessId];
     const canViewFinance = ['business_owner', 'business_admin'].includes(req.membership.role_code) || req.permissions.includes('finance.view');
     const canViewPayroll = ['business_owner', 'business_admin'].includes(req.membership.role_code) || req.permissions.includes('payroll.view');
+    const requestedMonths = Number(req.query.months) === 6 ? 6 : 12;
 
-    const dashCacheKey = `dashboard:${req.businessId}:${filterBranchId || 'all'}:${canViewFinance ? 1 : 0}:${canViewPayroll ? 1 : 0}`;
-    const cachedDash = getCached(dashCacheKey);
+    const bypassCache = req.query.fresh === '1';
+    const dashCacheKey = `dashboard:${req.businessId}:${filterBranchId || 'all'}:${canViewFinance ? 1 : 0}:${canViewPayroll ? 1 : 0}:m${requestedMonths}`;
+    const cachedDash = bypassCache ? null : getCached(dashCacheKey);
     if (cachedDash) {
       return res.json(cachedDash);
     }
@@ -325,9 +327,30 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
     const yearStart = `${todayIso.slice(0, 4)}-01-01 00:00:00`;
     const twoWeeksAgo = new Date(now.getTime() - 14 * 86400 * 1000).toISOString().slice(0, 10) + ' 00:00:00';
 
+    // Build continuous calendar month sequence ending current UTC month
+    const monthSlots = [];
+    for (let i = requestedMonths - 1; i >= 0; i -= 1) {
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+      const shortMonth = d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+      const shortYear = String(d.getUTCFullYear()).slice(-2);
+      const fullLabel = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      monthSlots.push({
+        month: key,
+        label: `${shortMonth} '${shortYear}`,
+        full_label: fullLabel,
+        revenue: 0,
+        expenses: 0,
+        cogs: 0,
+        sales_count: 0,
+      });
+    }
+    const windowStartIso = `${monthSlots[0].month}-01 00:00:00`;
+
     const consolidatedSalesParams = filterBranchId
       ? [todayStart, todayStart, monthStart, req.businessId, yearStart, filterBranchId]
       : [todayStart, todayStart, monthStart, req.businessId, yearStart];
+    const monthlyWindowParams = filterBranchId ? [req.businessId, windowStartIso, filterBranchId] : [req.businessId, windowStartIso];
 
     const [
       salesAgg,
@@ -338,6 +361,9 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
       custStats,
       supStats,
       dailyChart,
+      monthlySalesRows,
+      monthlyCogsRows,
+      monthlyExpenseRows,
       topProducts,
       salesByCategory,
       salesByBranch,
@@ -395,6 +421,28 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
         filterBranchId ? [req.businessId, twoWeeksAgo, filterBranchId] : [req.businessId, twoWeeksAgo]
       ),
       query(
+        `SELECT total_amount, created_at
+         FROM sales
+         WHERE business_id = ? AND sale_status NOT IN ('cancelled', 'refunded') AND created_at >= ?${branchFilter}`,
+        monthlyWindowParams
+      ),
+      canViewFinance
+        ? query(
+            `SELECT s.created_at, (si.quantity * si.unit_cost) AS item_cost
+             FROM sale_items si JOIN sales s ON s.id = si.sale_id
+             WHERE s.business_id = ? AND s.sale_status NOT IN ('cancelled', 'refunded') AND s.created_at >= ?${filterBranchId ? ' AND s.branch_id = ?' : ''}`,
+            monthlyWindowParams
+          )
+        : Promise.resolve([]),
+      canViewFinance
+        ? query(
+            `SELECT amount, COALESCE(expense_date, created_at) AS exp_date, created_at
+             FROM expenses
+             WHERE business_id = ? AND approval_status = 'approved' AND COALESCE(expense_date, created_at) >= ?${branchFilter}`,
+            monthlyWindowParams
+          )
+        : Promise.resolve([]),
+      query(
         `SELECT si.product_name, SUM(si.quantity) AS qty, SUM(si.line_total) AS revenue
          FROM sale_items si JOIN sales s ON s.id = si.sale_id
          WHERE s.business_id = ? AND s.sale_status NOT IN ('cancelled', 'refunded')
@@ -450,6 +498,82 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
         : Promise.resolve(null),
     ]);
 
+    const toMonthKey = (val) => {
+      if (!val) return '';
+      if (val instanceof Date) return val.toISOString().slice(0, 7);
+      const s = String(val).trim();
+      return s.length >= 7 ? s.slice(0, 7) : '';
+    };
+
+    const monthMap = new Map(monthSlots.map((slot) => [slot.month, slot]));
+    for (const row of monthlySalesRows || []) {
+      const key = toMonthKey(row.created_at);
+      const slot = monthMap.get(key);
+      if (slot) {
+        slot.revenue += Number(row.total_amount || 0);
+        slot.sales_count += 1;
+      }
+    }
+    for (const row of monthlyCogsRows || []) {
+      const key = toMonthKey(row.created_at);
+      const slot = monthMap.get(key);
+      if (slot) {
+        slot.cogs += Number(row.item_cost || 0);
+      }
+    }
+    for (const row of monthlyExpenseRows || []) {
+      const key = toMonthKey(row.exp_date || row.created_at);
+      const slot = monthMap.get(key);
+      if (slot) {
+        slot.expenses += Number(row.amount || 0);
+      }
+    }
+
+    const monthlyTrends = monthSlots.map((slot) => {
+      const revenue = roundMoney(slot.revenue);
+      const expenses = canViewFinance ? roundMoney(slot.expenses) : null;
+      const profit = canViewFinance ? roundMoney(slot.revenue - slot.cogs - slot.expenses) : null;
+      const salesCount = Number(slot.sales_count || 0);
+      const avgOrderValue = salesCount > 0 ? roundMoney(revenue / salesCount) : 0;
+      return {
+        month: slot.month,
+        label: slot.label,
+        full_label: slot.full_label,
+        revenue,
+        expenses,
+        profit,
+        sales_count: salesCount,
+        avg_order_value: avgOrderValue,
+      };
+    });
+
+    const currentMonthSlot = monthlyTrends[monthlyTrends.length - 1] || null;
+    const prevMonthSlot = monthlyTrends.length >= 2 ? monthlyTrends[monthlyTrends.length - 2] : null;
+    const prevMonthRev = Number(prevMonthSlot?.revenue || 0);
+    const currMonthRev = Number(currentMonthSlot?.revenue || 0);
+    const revenueMomPct =
+      prevMonthRev > 0
+        ? Math.round(((currMonthRev - prevMonthRev) / prevMonthRev) * 1000) / 10
+        : currMonthRev > 0
+          ? null
+          : 0;
+    const windowTotalRev = monthlyTrends.reduce((acc, m) => acc + Number(m.revenue || 0), 0);
+    const windowTotalOrders = monthlyTrends.reduce((acc, m) => acc + Number(m.sales_count || 0), 0);
+    const monthlyAvgRevenue = monthlyTrends.length > 0 ? roundMoney(windowTotalRev / monthlyTrends.length) : 0;
+    const windowAvgOrderValue = windowTotalOrders > 0 ? roundMoney(windowTotalRev / windowTotalOrders) : 0;
+    const bestMonthRaw = monthlyTrends.reduce(
+      (best, m) => (Number(m.revenue || 0) > Number(best?.revenue || 0) ? m : best),
+      null
+    );
+    const bestMonth = bestMonthRaw && bestMonthRaw.revenue > 0
+      ? {
+          month: bestMonthRaw.month,
+          label: bestMonthRaw.full_label,
+          revenue: bestMonthRaw.revenue,
+          sales_count: bestMonthRaw.sales_count,
+        }
+      : null;
+
     const payrollSummary = canViewPayroll
       ? {
           active_employees: Number(payrollCfgAgg?.active_employees || 0),
@@ -471,6 +595,13 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
         sales_today: roundMoney(salesAgg?.today_total || 0),
         sales_today_count: Number(salesAgg?.today_count || 0),
         sales_month: roundMoney(salesAgg?.month_total || 0),
+        sales_month_prev: roundMoney(prevMonthRev),
+        revenue_mom_pct: revenueMomPct,
+        monthly_avg_revenue: monthlyAvgRevenue,
+        monthly_total_revenue: roundMoney(windowTotalRev),
+        monthly_total_orders: windowTotalOrders,
+        avg_order_value: windowAvgOrderValue,
+        best_month: bestMonth,
         sales_year: roundMoney(yearTotal),
         total_expenses: canViewFinance ? roundMoney(exp.total) : null,
         gross_profit: canViewFinance ? grossProfit : null,
@@ -496,6 +627,7 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
       },
       charts: {
         daily_sales: dailyChart.reverse(),
+        monthly_trends: monthlyTrends,
         top_products: topProducts,
         sales_by_category: salesByCategory,
         sales_by_branch: salesByBranch,
@@ -664,7 +796,7 @@ router.get('/reports/audit-logs', authenticate, requireBusiness, requirePermissi
 router.post(
   '/ai/ask',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ai.use'),
   [body('prompt').trim().notEmpty().withMessage('Please enter a business question')],
   validateRequest,
@@ -673,10 +805,10 @@ router.post(
       const result = await queryBusinessAssistant({
         businessId: req.businessId,
         branchId: req.branchId,
-        allBranchesAccess: Boolean(req.membership.all_branches_access),
+        allBranchesAccess: Boolean(req.membership?.all_branches_access),
         userPrompt: req.body.prompt,
-        businessName: req.business.name,
-        currencyCode: req.business.currency_code,
+        businessName: req.business?.name || 'BizTrade Africa (PSACC Platform)',
+        currencyCode: req.business?.currency_code || 'RWF',
         useSearch: Boolean(req.body.useSearch),
       });
       await logAudit({
@@ -696,7 +828,7 @@ router.post(
 router.post(
   '/ai/chat',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ai.use'),
   [
     body('message').trim().notEmpty().withMessage('Please enter a message'),
@@ -712,9 +844,9 @@ router.post(
       const result = await chatWithBusinessAssistant({
         businessId: req.businessId,
         branchId: req.branchId,
-        allBranchesAccess: Boolean(req.membership.all_branches_access),
-        businessName: req.business.name,
-        currencyCode: req.business.currency_code,
+        allBranchesAccess: Boolean(req.membership?.all_branches_access),
+        businessName: req.business?.name || 'BizTrade Africa (PSACC Platform)',
+        currencyCode: req.business?.currency_code || 'RWF',
         message: req.body.message,
         history: req.body.history,
         rolePreset: req.body.rolePreset || 'business_advisor',
@@ -744,7 +876,7 @@ router.post(
 router.post(
   '/ai/search',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ai.use'),
   [body('query').trim().notEmpty().withMessage('Please enter a search query')],
   validateRequest,
@@ -752,9 +884,9 @@ router.post(
     try {
       const result = await searchGroundedQuery({
         queryText: req.body.query,
-        businessName: req.business.name,
-        country: req.business.country || 'Rwanda',
-        currencyCode: req.business.currency_code || 'RWF',
+        businessName: req.business?.name || 'BizTrade Africa',
+        country: req.business?.country || 'Rwanda',
+        currencyCode: req.business?.currency_code || 'RWF',
       });
       await logAudit({
         businessId: req.businessId,

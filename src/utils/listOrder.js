@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const TIMESTAMP_KEYS = [
   'submitted_at',
@@ -64,6 +64,40 @@ export function sortNewestFirst(items) {
       return a.index - b.index;
     })
     .map((entry) => entry.item);
+}
+
+/**
+ * Lightweight visual feedback hook whenever client-side sort order changes,
+ * surfacing a brief shimmer/skeleton window without blocking interactions.
+ */
+export function useSortFeedback(sortKey, durationMs = 160) {
+  const [isSorting, setIsSorting] = useState(false);
+  const firstRender = useRef(true);
+  const timerRef = useRef(null);
+
+  const triggerSorting = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setIsSorting(true);
+    timerRef.current = setTimeout(() => {
+      setIsSorting(false);
+    }, durationMs);
+  }, [durationMs]);
+
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    triggerSorting();
+  }, [sortKey, triggerSorting]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  return { isSorting, triggerSorting };
 }
 
 /**

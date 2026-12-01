@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, ExternalLink, FileText, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../services/api.js';
+import DataSkeleton from './DataSkeleton.jsx';
 
 export function toApiRelativeUrl(url) {
   const raw = String(url || '').trim();
@@ -121,7 +122,9 @@ export default function PrivateDocumentPreviewModal({ document: doc, onClose }) 
               {error}
             </div>
           ) : loading ? (
-            <div className="text-xs text-slate-500 dark:text-slate-400">{t('components.loadingPreview')}</div>
+            <div className="w-full max-w-2xl">
+              <DataSkeleton variant="detail" label={t('components.loadingPreview')} />
+            </div>
           ) : !canInlinePreview ? (
             <div className="max-w-md text-center space-y-3 bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800">
               <FileText className="w-10 h-10 text-sky-600 dark:text-sky-400 mx-auto" />

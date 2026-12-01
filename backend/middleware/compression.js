@@ -6,6 +6,16 @@ export function httpCompressionMiddleware(req, res, next) {
   if (req.method === 'HEAD' || req.method === 'OPTIONS') return next();
   if (req.headers.range) return next();
   if (req.path.startsWith('/uploads') || req.path.includes('/stream')) return next();
+  if (
+    req.path.startsWith('/src/') ||
+    req.path.startsWith('/node_modules/') ||
+    req.path.startsWith('/@vite') ||
+    req.path.startsWith('/@fs/') ||
+    req.path.startsWith('/@id/') ||
+    req.path.startsWith('/@react-refresh')
+  ) {
+    return next();
+  }
 
   const acceptEncoding = String(req.headers['accept-encoding'] || '');
   const encoding = acceptEncoding.includes('br')

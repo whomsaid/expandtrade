@@ -6,6 +6,7 @@ import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 
@@ -57,20 +58,25 @@ export default function ProductsPage() {
 
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadData = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadData = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
+      const reqConfig = signal instanceof AbortSignal ? { signal } : {};
       const [prodRes, catRes, supRes] = await Promise.all([
-        api.get('/products', { params: { search, category_id: categoryFilter } }),
-        api.get('/categories'),
-        hasPermission('suppliers.view') ? api.get('/suppliers') : Promise.resolve({ data: { suppliers: [] } }),
+        api.get('/products', { params: { search, category_id: categoryFilter }, ...reqConfig }),
+        api.get('/categories', reqConfig),
+        hasPermission('suppliers.view') ? api.get('/suppliers', reqConfig) : Promise.resolve({ data: { suppliers: [] } }),
       ]);
       setProducts(prodRes.data.products || []);
       setCategories(catRes.data.categories || []);
       setSuppliers(supRes.data.suppliers || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -85,7 +91,9 @@ export default function ProductsPage() {
   const importRowsBox = useExpandableList(importPreview?.rows || [], { initialLimit: 10, sortNewest: false });
 
   useEffect(() => {
-    loadData();
+    const controller = new AbortController();
+    loadData(controller.signal);
+    return () => controller.abort();
   }, [loadData]);
 
   useEffect(() => {
@@ -489,6 +497,9 @@ export default function ProductsPage() {
       </div>
 
       {/* Product Table */}
+      {loading ? (
+        <DataSkeleton variant="table" rows={6} cols={8} showFooter />
+      ) : (
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
@@ -505,11 +516,7 @@ export default function ProductsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {loading ? (
-              <tr>
-                <td colSpan={8} className="py-8 text-center text-slate-400 dark:text-slate-500">{t('products.loading')}</td>
-              </tr>
-            ) : productsBox.totalCount === 0 ? (
+            {productsBox.totalCount === 0 ? (
               <tr>
                 <td colSpan={8} className="py-10 text-center text-slate-500 dark:text-slate-400">
                   {t('products.empty')}
@@ -572,13 +579,14 @@ export default function ProductsPage() {
         </table>
         </div>
         <ViewMoreFooter
-          shownCount={productsBox.visibleItems.length}
+          visibleCount={productsBox.visibleCount}
           totalCount={productsBox.totalCount}
-          hasMore={productsBox.hasMore}
+          initialLimit={6}
           expanded={productsBox.expanded}
-          onToggle={productsBox.toggle}
+          onToggle={productsBox.toggleExpanded}
         />
       </div>
+      )}
 
       {/* Add/Edit Modal with Multi-Image Gallery */}
       {showModal && (
@@ -858,11 +866,11 @@ export default function ProductsPage() {
                     </table>
                   </div>
                   <ViewMoreFooter
-                    shownCount={importRowsBox.visibleItems.length}
+                    visibleCount={importRowsBox.visibleCount}
                     totalCount={importRowsBox.totalCount}
-                    hasMore={importRowsBox.hasMore}
+                    initialLimit={10}
                     expanded={importRowsBox.expanded}
-                    onToggle={importRowsBox.toggle}
+                    onToggle={importRowsBox.toggleExpanded}
                   />
                 </div>
 

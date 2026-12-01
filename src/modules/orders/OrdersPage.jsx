@@ -8,6 +8,7 @@ import StatusBadge from '../../components/StatusBadge.jsx';
 import UserAvatar from '../../components/UserAvatar.jsx';
 import WhatsAppContactButton from '../../components/WhatsAppContactButton.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatDateTime, formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 
@@ -26,6 +27,7 @@ export default function OrdersPage() {
   const [searchParams] = useSearchParams();
   const { activeBusinessId, workspace, hasPermission } = useAuth();
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [products, setProducts] = useState([]);
   const [showCreate, setShowCreate] = useState(false);
@@ -36,14 +38,24 @@ export default function OrdersPage() {
 
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadOrders = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadOrders = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
-      const [ordRes, prodRes] = await Promise.all([api.get('/orders'), api.get('/products')]);
+      const [ordRes, prodRes] = await Promise.all([
+        api.get('/orders', { signal }),
+        api.get('/products', { signal }),
+      ]);
       setOrders(ordRes.data.orders || []);
       setProducts(prodRes.data.products || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err.isCanceled) setError(err.message);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
   }, [activeBusinessId]);
 
@@ -53,7 +65,9 @@ export default function OrdersPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    loadOrders();
+    const ctrl = new AbortController();
+    loadOrders(ctrl.signal);
+    return () => ctrl.abort();
   }, [loadOrders]);
 
   const filteredOrders = useMemo(() => {
@@ -159,7 +173,10 @@ export default function OrdersPage() {
         )}
       </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      {loading ? (
+        <DataSkeleton variant="table" rows={6} cols={7} showFooter />
+      ) : (
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-fade-in">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
@@ -227,6 +244,7 @@ export default function OrdersPage() {
           onToggle={ordersBox.toggleExpanded}
         />
       </div>
+      )}
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">

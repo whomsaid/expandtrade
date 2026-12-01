@@ -7,6 +7,7 @@ import ReceiptModal from '../../components/ReceiptModal.jsx';
 import { formatMoney, getPaymentMethodLabel } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 export default function PosPage() {
   const { t } = useTranslation();
@@ -20,6 +21,7 @@ export default function PosPage() {
   const [payments, setPayments] = useState([{ payment_method: 'cash', amount: '', external_reference: '' }]);
   const [idempotencyKey, setIdempotencyKey] = useState(() => `pos-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(null);
 
@@ -34,22 +36,32 @@ export default function PosPage() {
     'card',
   ];
 
-  const loadPosCatalog = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadPosCatalog = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
+      const reqConfig = signal instanceof AbortSignal ? { signal } : {};
       const [prodRes, custRes] = await Promise.all([
-        api.get('/products', { params: { status: 'active', limit: 150 } }),
-        api.get('/customers'),
+        api.get('/products', { params: { status: 'active', limit: 150 }, ...reqConfig }),
+        api.get('/customers', reqConfig),
       ]);
       setProducts(prodRes.data.products || []);
       setCustomers(custRes.data.customers || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId, activeBranchId]);
 
   useEffect(() => {
-    loadPosCatalog();
+    const controller = new AbortController();
+    loadPosCatalog(controller.signal);
+    return () => controller.abort();
   }, [loadPosCatalog]);
 
   const filteredProducts = products.filter((p) => {
@@ -166,6 +178,13 @@ export default function PosPage() {
           />
         </div>
 
+        {loading && products.length === 0 ? (
+          <DataSkeleton variant="cards" count={6} columns={3} />
+        ) : productsBox.totalCount === 0 ? (
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+            {t('common.noResults')}
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {productsBox.visibleItems.map((p) => (
             <button
@@ -188,6 +207,7 @@ export default function PosPage() {
             </button>
           ))}
         </div>
+        )}
         <ViewMoreFooter
           totalCount={productsBox.totalCount}
           visibleCount={productsBox.visibleCount}

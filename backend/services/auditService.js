@@ -7,8 +7,19 @@ export function setSocketIo(io) {
   ioInstance = io;
 }
 
+const DASHBOARD_INVALIDATING_EVENTS = new Set([
+  'sale:created',
+  'sale:updated',
+  'sale:refunded',
+  'inventory:updated',
+  'order:updated',
+  'expense:updated',
+  'finance:updated',
+  'payroll:updated',
+]);
+
 export function emitToBusiness(businessId, event, payload) {
-  if (businessId && ['sale:created', 'inventory:updated', 'order:updated', 'expense:updated', 'payroll:updated'].includes(event)) {
+  if (businessId && DASHBOARD_INVALIDATING_EVENTS.has(event)) {
     invalidatePrefix(`dashboard:${businessId}:`);
   }
   if (ioInstance && businessId) {

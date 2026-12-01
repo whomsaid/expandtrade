@@ -8,6 +8,7 @@ import UserAvatar from '../../components/UserAvatar.jsx';
 import { formatDate, formatDateTime } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 export default function TasksPage() {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export default function TasksPage() {
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const markMessagesRead = useCallback(async () => {
     if (!activeBusinessId) return;
@@ -35,15 +37,20 @@ export default function TasksPage() {
     }
   }, [activeBusinessId]);
 
-  const loadAll = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadAll = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       setError('');
+      const reqConfig = signal instanceof AbortSignal ? { signal } : undefined;
       const [tRes, aRes, mRes, memRes] = await Promise.all([
-        api.get('/tasks'),
-        api.get('/announcements'),
-        api.get('/messages'),
-        hasPermission('employees.view') ? api.get('/members') : Promise.resolve({ data: { members: [] } }),
+        api.get('/tasks', reqConfig),
+        api.get('/announcements', reqConfig),
+        api.get('/messages', reqConfig),
+        hasPermission('employees.view') ? api.get('/members', reqConfig) : Promise.resolve({ data: { members: [] } }),
       ]);
       const loadedMessages = mRes.data.messages || [];
       setTasks(tRes.data.tasks || []);
@@ -55,12 +62,16 @@ export default function TasksPage() {
         markMessagesRead();
       }
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId, hasPermission, markMessagesRead, user?.id]);
 
   useEffect(() => {
-    loadAll();
+    const controller = new AbortController();
+    loadAll(controller.signal);
+    return () => controller.abort();
   }, [loadAll]);
 
   useEffect(() => {
@@ -185,7 +196,9 @@ export default function TasksPage() {
           <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('tasks.teamTasks', { count: tasks.length })}</h2>
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {tasks.length === 0 ? (
+              {loading && tasks.length === 0 ? (
+                <DataSkeleton variant="list" rows={4} className="border-0 rounded-none" />
+              ) : tasks.length === 0 ? (
                 <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">{t('tasks.noTasks')}</div>
               ) : (
                 tasksBox.visibleItems.map((task) => {
@@ -242,7 +255,9 @@ export default function TasksPage() {
 
           <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('tasks.announcementsTitle')}</h2>
-            {announcements.length === 0 ? (
+            {loading && announcements.length === 0 ? (
+              <DataSkeleton variant="list" rows={2} className="border-0 rounded-none" />
+            ) : announcements.length === 0 ? (
               <div className="text-xs text-slate-400 dark:text-slate-500">{t('tasks.noAnnouncements')}</div>
             ) : (
               <>
@@ -278,7 +293,9 @@ export default function TasksPage() {
             <StatusBadge status="active" />
           </div>
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {messages.length === 0 ? (
+            {loading && messages.length === 0 ? (
+              <DataSkeleton variant="list" rows={5} withAvatar className="border-0 rounded-none" />
+            ) : messages.length === 0 ? (
               <div className="text-center text-xs text-slate-400 dark:text-slate-500 py-10">{t('tasks.noMessages')}</div>
             ) : (
               messagesBox.visibleItems.map((m) => {

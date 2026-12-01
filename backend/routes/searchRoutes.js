@@ -113,17 +113,18 @@ router.get('/public/search', async (req, res, next) => {
       ),
       query(
         `SELECT bv.id, bv.title, bv.thumbnail_url,
-                b.name AS business_name, b.slug AS business_slug
+                COALESCE(b.name, 'BizTrade Africa') AS business_name, b.slug AS business_slug
          FROM business_videos bv
-         JOIN businesses b ON b.id = bv.business_id
+         LEFT JOIN businesses b ON b.id = bv.business_id
          WHERE bv.is_published = 1
-           AND b.status = 'active'
-           AND b.is_public_listed = 1
-           AND b.deleted_at IS NULL
+           AND (
+             bv.business_id IS NULL
+             OR (b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL)
+           )
            AND (
              LOWER(bv.title) LIKE ?
              OR LOWER(COALESCE(bv.description, '')) LIKE ?
-             OR LOWER(b.name) LIKE ?
+             OR LOWER(COALESCE(b.name, 'biztrade africa')) LIKE ?
            )
          ORDER BY bv.id DESC
          LIMIT ?`,

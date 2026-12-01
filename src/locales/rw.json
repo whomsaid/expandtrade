@@ -56,7 +56,7 @@
     "required": "Icyangombwa",
     "noResults": "Nta makuru yabonetse.",
     "developedBy": "Byubatswe na",
-    "softworld": "softworld",
+    "softworld": "SOFTWORLD",
     "allRightsReserved": "Uburenganzira bwose burarinzwe.",
     "requestTimeout": "Igihe cyo gutegereza cyarangiye. Nyamuneka reba murandasi yawe wongere ugerageze.",
     "networkError": "Ntibishobotse kwihuza na seriveri. Reba murandasi yawe wongere ugerageze.",
@@ -67,13 +67,20 @@
     "serverErrorFriendly": "Habaye ikibazo mu gutunganya ubusabe bwawe. Nyamuneka ongera ugerageze mukanya.",
     "viewMoreCount": "Reba byinshi ({{count}})",
     "showLess": "Erekana bike",
-    "showingOf": "Byerekana {{shown}} kuri {{total}}"
+    "showingOf": "Byerekana {{shown}} kuri {{total}}",
+    "fetchingData": "Gutegura amakuru...",
+    "sortingData": "Gutondeka amakuru...",
+    "loadingSection": "Gufungura igice...",
+    "errorBoundaryTitle": "Ikibazo cy’igihe gito mu kugaragaza urupapuro",
+    "errorBoundaryDesc": "Habaye ikibazo cy’igihe gito mu gufungura iki gice.",
+    "reloadPage": "Ongera ufungure urupapuro"
   },
   "theme": {
     "ariaLabel": "Imigaragarire y’urubuga",
     "light": "Urumuri",
     "dark": "Umwijima",
-    "system": "Sisitemu",
+    "switchToLight": "Hindura ujye mu rumuri",
+    "switchToDark": "Hindura ujye mu mwijima",
     "titleSuffix": "imigaragarire"
   },
   "language": {
@@ -101,7 +108,7 @@
     "signIn": "Injira",
     "openWorkspace": "Fungura Aho Ukorera",
     "customerPortal": "Urubuga rw’Umukiriya",
-    "platformAdmin": "Ubuyobozi bw’Urubuga",
+    "platformAdmin": "PSACC",
     "openNav": "Fungura ibikubiye mu rubuga",
     "closeNav": "Funga ibikubiye mu rubuga",
     "openMenu": "Fungura ibikubiyemo",
@@ -112,7 +119,7 @@
     "dashboard": "Incamake",
     "products": "Ibicuruzwa",
     "inventory": "Ububiko",
-    "pos": "Kugurisha (POS)",
+    "pos": "POS",
     "sales": "Ibyagurishijwe",
     "orders": "Komande",
     "customers": "Abakiriya",
@@ -122,7 +129,7 @@
     "payroll": "Imishahara",
     "myPayroll": "Umushahara Wanjye",
     "employees": "Abakozi",
-    "recruitment": "Ubusabe bw’Akazi",
+    "recruitment": "HR & Akazi",
     "branches": "Amashami",
     "ads": "Amatangazo ya Video",
     "tasks": "Imirimo n’Ubutumwa",
@@ -131,13 +138,13 @@
     "ai": "Ubufasha bwa AI",
     "notifications": "Amenyesha",
     "settings": "Igenamiterere",
-    "admin": "Ubuyobozi bw’Urubuga",
+    "admin": "PSACC",
     "signOut": "Sohoka",
     "markAllRead": "Soma byose",
     "noNotifications": "Nta menyesha ahari ubu.",
     "viewAllNotifications": "Reba amenyesha yose",
     "member": "Umunyamuryango",
-    "superAdminRole": "Umuyobozi Mukuru w’Urubuga",
+    "superAdminRole": "PSA · Umuyobozi Mukuru",
     "skipToContent": "Jya ku birimo nyamukuru",
     "filterMenu": "Shaka igice...",
     "clearFilter": "Siba ishakisha",
@@ -441,7 +448,7 @@
     "problemsDesc": "Bikuraho kubura kw’ibicuruzwa bitagaragara, amakosa yo kwandika inyemezabuguzi n’intoki, no kudakurikirana neza amafaranga ya Mobile Money n’ay’intoki.",
     "productivityTitle": "Umusaruro w’Ikigo",
     "productivityDesc": "Biteza imbere inshingano zisobanutse hakoreshejwe uburenganzira bw’abakozi, raporo z’ibikorwa, no kureba inyungu ya buri munsi.",
-    "readFullAbout": "Soma ibyerekeye twebwe & Umwirondoro w’Umuhanga",
+    "readFullAbout": "Soma byose kuri BizTrade Africa",
     "featuresEyebrow": "Ubushobozi bw’Urubuga",
     "featuresTitle": "Ibice cumi na birindwi bikorana mu gucunga ubucuruzi bwose",
     "featuresDesc": "Buri shami—kuva ku bagurisha, ibyaguzwe n’ububiko kugeza ku mari, imirimo y’abakozi, na komande z’abakiriya—rikorera ku makuru amwe asobanutse.",
@@ -751,20 +758,117 @@
     "fullPnlReports": "Raporo zose z’imari & gusohora amakuru",
     "standardDailyReports": "Raporo zisanzwe za buri munsi",
     "requestOnboardingBtn": "Saba Kwandikisha Ikigo",
-    "aboutPageTitle": "Gucunga Ubucuruzi mu Buryo Bwubatswe & Urubuga rw’Imirimo",
-    "aboutPageDesc": "BizTrade Africa ni urubuga ruhuriweho rufasha ibigo by’ubucuruzi mu Rwanda no muri Afurika y’Iburasirazuba gucunga, guteza imbere no kwagura ibikorwa byabyo.",
+    "aboutPageTitle": "Urubuga Ruhuriweho rwa Afurika rw’Ubucuruzi, Imikorere y’Ibigo n’Imirimo",
+    "aboutPageDesc": "BizTrade Africa (BTA) ni urubuga rw’ikoranabuhanga ruhuriweho rufasha ibigo by’ubucuruzi muri Afurika gucunga igurisha rya POS, gukurikirana ububiko mu mashami menshi, gucunga imari n’imishahara, kwamamaza ibicuruzwa na videwo, gutanga akazi no kwakira abakiriya ahantu hamwe.",
     "rwandaEngineeringTitle": "Ikoranabuhanga Ryubakiwe u Rwanda",
     "rwandaEngineeringDesc": "Riteguye ririmo Ifaranga ry’u Rwanda (RWF), telefoni ya +250, isaha ya Africa/Kigali, imisoro ya VAT, na MTN MoMo / Airtel Money.",
     "continentalGrowthTitle": "Ryubakiwe Kwaguka muri Afurika",
     "continentalGrowthDesc": "Igenamiterere ryorohereza ibigo byagukira muri Kenya, Uganda, Tanzania, Ghana, cyangwa Nigeria guhindura amafaranga n’imisoro mu masegonda.",
+    "aboutFull": {
+      "eyebrow": "Ibyerekeye BizTrade Africa (BTA)",
+      "leadExtended": "Aho gukoresha amakayi menshi, imashini zidahujwe, impapuro za Excel zitagenzuwe n’amatsinda atatanye ya komande n’akazi, BizTrade Africa iha buri shami n’umukozi amakuru amwe asobanutse kandi arinzwe kuri buri kigo.",
+      "ctaPrimary": "Reba Ibice Byose by’Urubuga",
+      "ctaSecondary": "Sura Ibigo Byanditswe",
+      "ctaContact": "Saba Kwandikisha Ikigo",
+      "highlights": [
+        { "value": "Ibice 17+", "label": "POS, ububiko, imari, imishahara, amatangazo & AI" },
+        { "value": "Imbuga 4 Zihujwe", "label": "Ikigo, Abakozi, Abakiriya & PSACC" },
+        { "value": "Indimi 3", "label": "English, Français & Kinyarwanda" },
+        { "value": "Umutekano wa Buri Kigo", "label": "Amakuru yihariye kuri buri kigo cyemejwe" }
+      ],
+      "purposeEyebrow": "Intego & Icyerekezo",
+      "purposeTitle": "Impamvu BizTrade Africa Yubatswe",
+      "missionTitle": "Intego Yacu",
+      "missionDesc": "Guha amaduka, abaranguzi, farumasi, amaduka y’ibikoresho, resitora n’ibigo bya serivisi muri Afurika ikoranabuhanga ryizewe rikuraho ibura ry’ibicuruzwa, ryoroshya ibaruramari, rikanahuza abacuruzi n’abakiriya ndetse n’abashaka akazi.",
+      "visionTitle": "Icyerekezo Cyacu",
+      "visionDesc": "Kuba urufatiro rwizewe rw’imikorere y’ubucuruzi mu Rwanda, muri Afurika y’Iburasirazuba no ku mugabane wose—aho buri kigo cyagura amashami yacyo mu mucyo kandi buri mukiriya cyangwa ushaka akazi akabona amahirwe yizewe.",
+      "portalsEyebrow": "Abo BizTrade Africa Ikorera",
+      "portalsTitle": "Imikorere Ine Yubatswe ku Nshingano",
+      "portalsDesc": "Buri wese ukoresha BizTrade Africa abona urubuga rugendanye n’uburenganzira n’inshingano ze.",
+      "portals": [
+        {
+          "index": "01",
+          "title": "Ba Nyir’Ibigo & Abayobozi b’Ubucuruzi",
+          "summary": "Gena ifaranga, VAT, amashami, ibicuruzwa n’inshingano z’abakozi mugenzura amafaranga yinjira, iyemezwa ry’ayishyuwe, imishahara, amadeni y’abaguzi n’abagurisha, videwo zamamaza, itangwa ry’akazi n’inama za AI."
+        },
+        {
+          "index": "02",
+          "title": "Abayobozi b’Amashami & Abakozi",
+          "summary": "Abakiriya ku isoko, abacunga ububiko, ababaruramari n’abashinzwe abakozi bakorera muri sisitemu y’ishami ryabo: POS ya barcode, kwimura ububiko, kwakira ibyaguzwe, imirimo, ubutumwa bw’imbere n’imishahara yabo."
+        },
+        {
+          "index": "03",
+          "title": "Abakiriya & Abashaka Akazi",
+          "summary": "Abasura urubuga n’abakiriya bandikishije basuzuma ibigo byemejwe, bareba videwo z’ibicuruzwa, batanga komande kuri interineti, bakurikirana aho zigeze, bavugana n’ibigo, batanga ibitekerezo kandi bagasaba imyanya y’akazi."
+        },
+        {
+          "index": "04",
+          "title": "Ikigo Gikuru cy’Ubugenzuzi (PSACC)",
+          "summary": "Abayobozi bakuru b’urubuga bandika kandi bakemeza ibigo, bagena ibiciro by’ifatabuguzi mu RWF, bakira ibibazo by’abakoresha, bagenzura raporo z’umutekano bakanayobora igenamiterere rusange."
+        }
+      ],
+      "pillarsEyebrow": "Imyubakire y’Urubuga",
+      "pillarsTitle": "Ibyo BizTrade Africa Ikora Byose",
+      "pillarsDesc": "Sisitemu imwe ihujwe aho igurisha rya POS, komande yo kuri interineti cyangwa ibyinjijwe mu bubiko bihita bivugurura ububiko, imari na raporo ako kanya.",
+      "pillars": [
+        {
+          "index": "01",
+          "title": "POS, Amaduka yo kuri Interineti & Kwamamaza mu MaVidewo",
+          "desc": "Kora igurisha ryihuse ukoresheje barcode cyangwa SKU, ugabanya ibiciro byemejwe no kwishyura mu bice (Cash, Ikarita, MTN MoMo, Airtel Money). Tangaza ibicuruzwa kuri interineti, wakire komande, ukurikirane itangwa ryazo unashyireho videwo zamamaza.",
+          "links": [
+            { "label": "Reba Ibigo Byanditswe", "to": "/businesses" },
+            { "label": "Kurikirana Komande", "to": "/track-order" }
+          ]
+        },
+        {
+          "index": "02",
+          "title": "Ububiko bw’Amashami Menshi & Ibyinjira",
+          "desc": "Cunga icyicaro gikuru n’amashami mu rwego rumwe ufite ububiko bwihariye kuri buri shami, impuruza z’ibigiye gushira, raporo idahinduka y’uko ububiko bwahindutse, iyimurwa ry’ibicuruzwa, abagemura ibicuruzwa na komande z’ibyaguzwe.",
+          "links": [
+            { "label": "Reba Ibice by’Imikorere", "to": "/features" }
+          ]
+        },
+        {
+          "index": "03",
+          "title": "Imari, Imishahara & Raporo z’Ubucuruzi",
+          "desc": "Kurikirana amafaranga yinjira, ikiguzi cy’ibicuruzwa, inyungu rusange, amafaranga asohoka yemejwe, amadeni y’abakiriya n’ay’abagemura. Tunganya imishahara y’abakozi n’inyandiko zabo, gereranya amashami kandi usohore raporo za P&L muri CSV.",
+          "links": [
+            { "label": "Gereranya Ibiciro mu RWF", "to": "/pricing" }
+          ]
+        },
+        {
+          "index": "04",
+          "title": "Abakozi, Gutanga Akazi, Umujyanama wa AI & Umutekano",
+          "desc": "Tanga uburenganzira bushingiye ku nshingano (RBAC), tangaza imyanya y’akazi ku rubuga rw’Akazi, suzuma abasabye, huza imirimo n’ubutumwa bw’abakozi, ubone amakuru ako kanya kandi ubaze Umujyanama wa AI ushingiye ku makuru yawe.",
+          "links": [
+            { "label": "Reba Imyanya y’Akazi", "to": "/jobs" }
+          ]
+        }
+      ],
+      "modulesIndexTitle": "Urutonde Rwuzuye rw’Ibice 17 by’Imikorere",
+      "modulesIndexDesc": "Buri gice gikoresha amakuru amwe yizewe kandi arinzwe mu kigo cyose.",
+      "showAllModulesBtn": "Erekana Ibice 17 Byose",
+      "showFewerModulesBtn": "Erekana mu Ncamake",
+      "lifecycleEyebrow": "Uko Bikorwa Kuva ku Itangiriro",
+      "lifecycleTitle": "Uko BizTrade Africa Ikora Kuva ku Kwandikisha Ikigo Kugeza ku Gucuruza Buri Munsi",
+      "governanceEyebrow": "Icyizere, Umutekano & Amategeko",
+      "governanceTitle": "Gutandukanya Amakuru y’Ibigo, Kubika Amateka & Amategeko",
+      "governanceDesc": "Buri kigo kigumana uburenganzira bwuzuye ku makuru y’imikorere, ibicuruzwa, abakiriya n’imari yacyo. Imipaka ikomeye irinda amakuru ya buri kigo, raporo z’umutekano zandika ibikorwa by’ingenzi, kandi igihe cy’inyongezo kirinda amateka y’ikigo igihe ifatabuguzi rirangiye.",
+      "termsButton": "Soma Amategeko y’Imikoreshereze",
+      "privacyButton": "Soma Politiki y’Ubuzima Bwite",
+      "closingTitle": "Witeguye gutunganya ubucuruzi bwawe cyangwa gusura ibigo byemejwe?",
+      "closingDesc": "Andikisha ikigo cyawe binyuze ku ikipe yacu i Kigali, gereranya ibiciro mu RWF, cyangwa usure ibicuruzwa n’imyanya y’akazi ku rubuga.",
+      "closingRegisterBtn": "Fungura Konti y’Umukiriya",
+      "closingContactBtn": "Vugana n’Ikipe Yacu"
+    },
     "devSectionEyebrow": "Ikoranabuhanga & Iterambere ry’Urubuga",
     "devSectionTitle": "Umwirondoro w’Umuhanga & Imyubakire",
     "devSectionDesc": "Byahanzwe binubakwa hagamijwe amakuru y’imari yizewe, umutekano wa buri kigo, n’ibikoresho byoroshye gukoresha.",
-    "developedBySoftworld": "Byubatswe na softworld",
-    "defaultDevBio": "Full Stack Developer muri softworld wibanda ku mbuga z’ubucuruzi z’ibigo byinshi, ububiko bw’amakuru buhujwe, n’imbuga zigezweho zubakiwe ibigo byo muri Afurika—harimo BizTradeAfrica, Kigali-Store, na ElectroVault.",
+    "developedBySoftworld": "Byubatswe na SOFTWORLD",
+    "defaultDevBio": "Full Stack Developer muri SOFTWORLD wibanda ku mbuga z’ubucuruzi z’ibigo byinshi, ububiko bw’amakuru buhujwe, n’imbuga zigezweho zubakiwe ibigo byo muri Afurika—harimo BizTradeAfrica, Kigali-Store, na ElectroVault.",
     "projectVision": "Icyerekezo cy’Umushinga",
     "projectVisionDesc": "Guha ibigo bikura muri Afurika uburyo bwizewe bwo gucunga ububiko, imari ikorera mu mucyo, no gutanga akazi mu buryo butunganijwe.",
-    "visitDevPortfolio": "Sura Portfolio y’Umuhanga",
+    "visitDevPortfolio": "Sura Uwabikoze",
     "techSkillsTitle": "Ubumenyi bw’Ikoranabuhanga & Ibikoresho",
     "techSkillsDesc": "Indimi z’ikoranabuhanga, frameworks, ububiko bw’amakuru, n’ibikoresho byifashishijwe mu kubaka.",
     "techStackCategories": {
@@ -792,8 +896,360 @@
     "statusTimeline": "Uko Komande Yagiye Ihinduka",
     "termsTitle": "Amategeko y’Imikoreshereze",
     "privacyTitle": "Politiki y’Ubuzima Bwite",
+    "termsEyebrow": "Amasezerano y’Imikoreshereze y’Urubuga",
+    "termsSubtitle": "Aya Mategeko ni amasezerano agenga uburenganzira n’inshingano zo gukoresha urubuga, Imyitwarire y’Abakoresha, Kwishyura Ifatabuguzi, n’Imipaka y’Ubushobozi kuri BizTrade Africa.",
+    "privacyEyebrow": "Kurinda Amakuru n’Ibanga ry’Ubuzima Bwite",
+    "privacySubtitle": "Iyi Politiki isobanura uko BizTrade Africa ikusanya, itandukanya, ibika, ikoresha kandi irinda amakuru bwite n’ay’ibigo by’ubucuruzi.",
+    "legalPlatformLabel": "Urubuga",
+    "legalUpdatedLabel": "Itariki Bitangiriyeho",
+    "legalUpdatedDate": "1 Ukuboza 2026",
+    "legalContactLabel": "Amategeko & Ubufasha",
+    "legalTocTitle": "Ibice bigize iyi nyandiko",
+    "termsNavHeading": "Ibice Bikandwaho by’Amasezerano",
+    "termsNavSubheading": "Hitamo igice wifuza hasi kugira ngo uhite ugisoma.",
+    "termsScopeTitle": "Amasezerano vs Ubuzima Bwite",
+    "termsScopeBody": "Aya Mategeko agenga Imyitwarire y’Abakoresha, Kwishyura Ifatabuguzi n’Ubushobozi. Kurinda amakuru bwite bisobanurwa muri Politiki y’Ubuzima Bwite.",
+    "termsCopyLink": "Koporora ihuza ry’iki gice",
+    "termsKeyNoteLabel": "Ihame ry’Iyubahirizwa",
+    "termsClauseCountLabel": "Ingingo",
+    "termsToolbarAria": "Ibikoresho byo gusoma Amategeko y’Imikoreshereze",
+    "termsSearchPlaceholder": "Shakisha ingingo (urugero: Imyitwarire, Ifatabuguzi, Ubushobozi, VAT)...",
+    "termsViewAll": "Amasezerano Yose",
+    "termsViewFocused": "Igice Kimwe",
+    "termsExpandAll": "Fungura Byose",
+    "termsCollapseAll": "Funga Byose",
+    "termsNoMatch": "Nta ngingo ihuye n’ibyo ushakisha.",
+    "termsResetSearch": "Erekana Ibice Byose",
+    "termsVsPrivacyHeading": "Urashaka amabwiriza yo kurinda amakuru bwite?",
+    "termsCrossNote": "Bitandukanye n’aya Mategeko (agenga imikoreshereze, Kwishyura Ifatabuguzi n’Ubushobozi), Politiki y’Ubuzima Bwite isobanura uko amakuru yawe arindwa n’uburenganzira bwawe.",
+    "privacyCrossNote": "Soma amategeko agenga amafatabuguzi, Imyitwarire y’Abakoresha, kwishyura n’Ubushobozi mu Mategeko y’Imikoreshereze.",
     "legalP1": "BizTrade Africa ikora nk’urubuga rw’ubucuruzi rufite umutekano uhagije aho buri kigo cyihariye amakuru yacyo yose y’ububiko, ibicuruzwa, abakiriya n’imari.",
-    "legalP2": "Iyo ifatabuguzi rirangiye, BizTrade Africa irinda amakuru y’ikigo igihe cyateganyijwe aho kuyasiba bitunguranye. Abayobozi b’urubuga ntibinjira mu makuru yihariye y’imari y’ibigo nta mpamvu."
+    "legalP2": "Iyo ifatabuguzi rirangiye, BizTrade Africa irinda amakuru y’ikigo igihe cyateganyijwe aho kuyasiba bitunguranye. Abayobozi b’urubuga ntibinjira mu makuru yihariye y’imari y’ibigo nta mpamvu.",
+    "termsSections": [
+      {
+        "id": "acceptance",
+        "shortTitle": "Kwemera & Aho Agenga",
+        "title": "Kwemera Amategeko & Aho Agenga",
+        "summary": "Bisobanura uko gufungura konti cyangwa gutangiza ikigo bikwinjiza mu masezerano.",
+        "paragraphs": [
+          "Iyo ufunguye konti, utangije urubuga rw’ikigo, urebye ibicuruzwa, usabye akazi, wohereje amashusho yamamaza cyangwa utumije igicuruzwa kuri BizTrade Africa, uba ugiye mu masezerano yemewe n’amategeko agengwa n’aya Mategeko y’Imikoreshereze n’amategeko ya Repubulika y’u Rwanda.",
+          "Iyo wemeye aya mategeko mu izina ry’isosiyete, koperative cyangwa ikigo cy’ubucuruzi, uba wemeje ko ufite ububasha bwemewe bwo guhagararira icyo kigo, amashami yacyo n’abakozi bacyo bose.",
+          "Niba utemera ingingo n’imwe iri hano—harimo Imyitwarire y’Abakoresha, Kwishyura Ifatabuguzi n’Ubushobozi—ugomba guhagarika ako kanya gukoresha uru rubuga."
+        ],
+        "bullets": [
+          "Bireba ba Nyir’Ibigo, Abayobozi, Abakeshya, Ababaruramari, Ababitsi, HR, Abakiriya, Abasaba akazi n’Abamamaza.",
+          "Bisimbura amasezerano atanditse kereka hari andi masezerano yihariye yasinywe.",
+          "Ivugurura ryose ritangira gukurikizwa ku Itariki Bitangiriyeho igaragara hejuru."
+        ],
+        "clauseNote": "Gukomeza gukoresha urubuga nyuma y’ivugurura bisobanura ko wemeye amategeko mashya."
+      },
+      {
+        "id": "account-security",
+        "shortTitle": "Konti & Umutekano",
+        "title": "Kwemererwa Konti, Inshingano & Umutekano w’Ijambobanga",
+        "summary": "Bireba ibisabwa ngo ufungure konti, inshingano za buri ruhare no kurinda ijambobanga.",
+        "paragraphs": [
+          "Kwiyandikisha bigenewe abantu bafite ubushobozi bwemewe n’amategeko bwo kugirana amasezerano (bafite imyaka 18 kuzamura) batanga amazina y’ukuri, imeyili ikora na telefoni iboneka (+250 cyangwa iy’akarere).",
+          "BizTrade Africa ikoresha uburenganzira bushingiye ku ruhare muri buri kigo. Buri mukoresha yemerewe gukora ibijyanye n’uruhare yahawe gusa (Nyir’Ikigo, Umuyobozi, Umubaruramari, Umukeshya, Umubitsi, HR, Umukiriya cyangwa Usaba akazi).",
+          "Ushinzwe kurinda ijambobanga ryawe, guhindura ijambobanga ry’agateganyo ukinjira bwa mbere, no gukinga POS igihe udakoraho."
+        ],
+        "bullets": [
+          "Ntugasangire konti imwe hagati y’abakozi benshi ba POS cyangwa amashami.",
+          "Abayobozi bagomba guhita bahagarika konti y’umukozi uvuye mu kazi.",
+          "Ijambobanga ry’agateganyo rigomba guhindurwa mbere yo gutangira imirimo yose.",
+          "Menyesha ubufasha ako kanya igihe ukeka ko konti yawe yinjiriwe."
+        ],
+        "clauseNote": "Igikorwa cyose gikozwe na konti yemejwe gifatwa nk’icyemejwe kugeza ubimenyesheje."
+      },
+      {
+        "id": "workspace-ownership",
+        "shortTitle": "Uburenganzira ku Kigo",
+        "title": "Uburenganzira ku Makuru y’Ikigo & Inshingano z’Umucuruzi",
+        "summary": "Byemeza ko ikigo ari cyo nyir’urutonde rw’ibicuruzwa, ibiciro n’amasezerano n’abakiriya.",
+        "paragraphs": [
+          "Buri kigo cyemewe kigumana uburenganzira bwuzuye n’inshingano ku bicuruzwa, kode za SKU, ibiciro, ububiko bw’amashami, abagemura n’inyandiko z’igurisha.",
+          "BizTrade Africa itanga porogaramu ya ERP, POS, gutanga akazi n’urubuga rwa murandasi ; ntiyigarurira ibicuruzwa, ntigenzura ubuziranenge bwabyo, kandi si umuhuza w’amasezerano y’ubuguzi cyangwa akazi.",
+          "Kwemererwa gutangira ku rubuga bivuga ko ikigo cyujuje ibisabwa mu kwiyandikisha gusa, ntabwo ari icyemezo cy’imari cyangwa ingwate."
+        ],
+        "bullets": [
+          "Abacuruzi ubwabo bashinzwe ingwate z’ibicuruzwa, gusubiza ibyangiritse no kugeza ku bakiriya.",
+          "Uburenganzira bwatanzwe na Nyir’Ikigo ku ishami bugira ingaruka ku kigo cyose.",
+          "Impaka z’ubuguzi cyangwa umushahara zikemurwa hagati y’abagiranye amasezerano."
+        ],
+        "clauseNote": "Ibigo byose bikomeza kuba ibigo bigenga bishinzwe ibyangombwa by’ubucuruzi."
+      },
+      {
+        "id": "user-conduct",
+        "shortTitle": "Imyitwarire y’Abakoresha",
+        "title": "Imyitwarire y’Abakoresha & Imikoreshereze Myiza",
+        "summary": "Ishyiraho amategeko abuza uburiganya, kwinjira mu makuru y’abandi, ibicuruzwa bitemewe no gukoresha nabi sisitemu.",
+        "paragraphs": [
+          "Abakoresha bose bagomba gukoresha BizTrade Africa mu bucuruzi bwemewe, ibaruramari ry’ukuri, gutanga akazi mu mucyo no gutunganya komande z’abakiriya. Igikorwa cyose gihungabanya umutekano cyangwa kibeshya abakiriya kirabujijwe.",
+          "Kubera ko BizTrade Africa ikoresha urubuga ruhuriweho rurinda umutekano wa buri kigo, birabujijwe kugerageza kunyura ku ruhande rw’umutekano, guhindura amakuru ya API cyangwa kwinjira mu makuru y’ikindi kigo.",
+          "Gukoresha imashini zikura amakuru mu rutonde rw’ibicuruzwa, gukusanya CV mu buryo butemewe, cyangwa gukoresha nabi umubare w’ibibazo bya AI ni ukwica aya mategeko bikomeye."
+        ],
+        "bullets": [
+          "Ibitemewe: ntugacuruze ibyibwe, ibicuruzwa by’ibiganano cyangwa ibitemewe n’amategeko.",
+          "Uburiganya bw’Imari: ntugahimbe inyemezabuguzi, nimero za Mobile Money cyangwa fagitire z’imisoro.",
+          "Umutekano: ntugashyiremo virusi cyangwa ngo ugerageze guhagarika seriveri.",
+          "Kwiyitirira: ntukiyitirire ikindi kigo cyangwa abayobozi b’urubuga.",
+          "Gukoresha Nabi Ububiko: ntukohereze amadosiye yangiza cyangwa arenze ikigero cyemewe."
+        ],
+        "clauseNote": "Kwica Imyitwarire y’Abakoresha bishobora gutuma konti ihagarikwa burundu."
+      },
+      {
+        "id": "pos-accounting",
+        "shortTitle": "POS & Imisoro",
+        "title": "POS, Ububiko & Ukuri kw’Inyandiko z’Imari",
+        "summary": "Bisobanura inshingano z’umucuruzi ku misoro ya VAT, gucunga isanduku, ububiko n’ibaruramari.",
+        "paragraphs": [
+          "Ibigo bikoresha POS, guhindura ububiko, kugura, imishahara n’imari bishinzwe kugenzura ibiciro, umusoro wa VAT, kugabanya ibiciro, kubara isanduku na nimero za MTN MoMo / Airtel Money.",
+          "Nubwo BizTrade Africa ibika inyandiko zizewe z’ubugenzuzi, inyemezabuguzi na raporo zisohorwa ni ibikoresho by’imikorere kandi ntizisimbura inyandiko z’imisoro zemewe n’amategeko (nka EBM).",
+          "Iyo igurisha rimaze kwandikwa, gusubiza amafaranga cyangwa guhindura inyemezabuguzi bigomba kubanza kwemezwa n’ubifitiye ububasha kandi bikabikwa mu mateka y’ubugenzuzi."
+        ],
+        "bullets": [
+          "Hitamo ifaranga (RWF, KES, UGX, n’ayandi) n’imisoro neza mbere yo gutangira kugurisha.",
+          "Emeza nimero z’ubwishyu bwa Mobile Money mbere yo gutanga ibicuruzwa.",
+          "Bara ububiko bw’aho ukorera buri gihe ubuhuze n’ibiri muri sisitemu."
+        ],
+        "clauseNote": "BizTrade Africa ntibazwa amande y’imisoro aturutse ku mibare yinjijwe nabi."
+      },
+      {
+        "id": "subscription-billing",
+        "shortTitle": "Kwishyura Ifatabuguzi",
+        "title": "Kwishyura Ifatabuguzi, Imipaka & Amabwiriza y’Ubwishyu",
+        "summary": "Bigenga ibiciro bya buri kwezi n’umwaka, umubare w’amashami/SKU, kongera ifatabuguzi no gusubiza.",
+        "paragraphs": [
+          "Ububasha bwo gukoresha amashami menshi, umubare wa SKU, abakozi, raporo zisumbuye n’ibibazo bya AI buri kwezi bigengwa n’ifatabuguzi ikigo cyahisemo.",
+          "Ifatabuguzi ryishyurwa mu Mafaranaga y’u Rwanda (RWF) cyangwa ifaranga ryemejwe buri kwezi cyangwa buri mwaka nk’uko bigaragara ku rupapuro rw’Ibiciro, binyuze mu buryo bwemewe kandi bugaragaza nimero y’ubwishyu.",
+          "Imisoro isanzwe, ubwakatwe cyangwa amafaranga yo kohereza kuri banki/Mobile Money byishyurwa n’ikigo kigura ifatabuguzi.",
+          "Kereka iyo itegeko ribitegetse ukundi, amafaranga y’ifatabuguzi amaze kwemezwa ntasubizwa igihe icyiciro cy’ikoresha cyamaze gutangira."
+        ],
+        "bullets": [
+          "Kuzamura Ifatabuguzi: kuzamura icyiciro bihita bifungura ubushobozi bwisumbuye ukwishyuwa kumaze kwemezwa.",
+          "Kugabanya: kugabanya icyiciro bitangira ku gihe gikurikira iyo imipaka y’umubare w’ibicuruzwa yubahirijwe.",
+          "Imipaka: kurenza umubare w’ibibazo bya AI cyangwa ibicuruzwa bihagarika ibishya kugeza wongereye ifatabuguzi.",
+          "Guhindura Ibiciro: ihinduka ry’ibiciro rikurikizwa gusa ku bihe bizaza habanje kumenyeshwa."
+        ],
+        "clauseNote": "Kudashyira mu bikorwa Kwishyura Ifatabuguzi ku gihe bitangiza igihe cy’imbabazi."
+      },
+      {
+        "id": "expiration-retention",
+        "shortTitle": "Igihe Rirangiye & Ububiko",
+        "title": "Iyo Ifatabuguzi Rirangiye, Igihe cy’Imbabazi & Kubika Amakuru",
+        "summary": "Bisobanura uburenganzira bwo gusoma gusa igihe ifatabuguzi rirangiye no kongera gufungura.",
+        "paragraphs": [
+          "Iyo ifatabuguzi rirangiye ritishyuwe, BizTrade Africa ishyira ikigo mu gihe cy’imbabazi aho guhita isiba amakuru yacyo.",
+          "Mu gihe cy’imbabazi, ikigo gikomeza gushobora kureba fagitire zashize, raporo n’imyenda y’abakiriya kugira ngo kiyishyure, ariko kwandika igurisha rishya rya POS birahagarikwa by’agateganyo.",
+          "Iyo ifatabuguzi ryishyuwe, uburenganzira bwose buhita bugaruka ntacyo ikigo gitakaje. Igihe cy’ububiko bwateganyijwe kirangiye nta wishyuye, amakuru ashobora gushyingurwa cyangwa gusibwa."
+        ],
+        "bullets": [
+          "Sohora raporo z’imari n’inyandiko z’abakiriya mbere yo guhagarika ikoresha ku bushake.",
+          "Igihe cy’imbabazi gikurikiza igenamiterere rusange ry’urubuga.",
+          "Birabujijwe gufungura ibigo byinshi byo kwihisha igihe cyo kwishyura."
+        ],
+        "clauseNote": "Kwishyura ku gihe bituma POS n’urubuga rusange bikomeza gukora nta nkomyi."
+      },
+      {
+        "id": "advertising-rules",
+        "shortTitle": "Amabwiriza yo Kwamamaza",
+        "title": "Amashusho Yamamaza & Amabwiriza y’Ubuziranenge",
+        "summary": "Agenga kohereza amashusho, uburenganzira bw’umuhanzi, ukuri kw’ibyamamazwa n’ubugenzuzi.",
+        "paragraphs": [
+          "Ibigo byemewe n’Umuyobozi Mukuru w’Urubuga bashobora kohereza amashusho yamamaza bakurikije ingano n’imigaragarire yemewe.",
+          "Uwamamaza wese agomba kwemeza ko amashusho, indirimbo, ibirango n’ibiciro ari ibye cyangwa abifitiye uruhushya kandi bidatanga amakuru y’ibinyoma.",
+          "BizTrade Africa ifite uburenganzira bwo gukura cyangwa kwanga itangazo iryo ari ryo ryose ririmo uburiganya, ibicuruzwa bibujijwe cyangwa amadosiye yangiritse."
+        ],
+        "bullets": [
+          "Amatangazo yatangajwe agaragara ku rubuga rusange no mu mashusho.",
+          "Amasezerano yo kwamamaza agomba kugaragaza ukuri kw’ibiciro n’ububiko.",
+          "Kurenga ku mategeko kenshi bituma uhagarikirwa uburenganzira bwo kwamamaza."
+        ],
+        "clauseNote": "Uwamamaza ubwe ni we ubazwa impushya z’amashusho n’amajwi akoresha."
+      },
+      {
+        "id": "recruitment-terms",
+        "shortTitle": "Akazi & Imyitwarire",
+        "title": "Isoko ry’Akazi & Imyitwarire mu Gutanga Akazi",
+        "summary": "Birinda abasaba akazi kwakwa amafaranga kandi bigasaba CV z’ukuri.",
+        "paragraphs": [
+          "Ibigo byemewe bishobora gutangaza imyanya y’akazi bifite amazina y’ukuri, uburyo bwo gukora, aho biherereye, inshingano n’itariki ntarengwa yizewe.",
+          "Birabujijwe rwose ko ibigo byaka abasaba akazi ikiguzi cyo kwandikisha ubusabe cyangwa amafaranga yo kwimenyereza.",
+          "Abasaba akazi bemeza ko CV, impamyabumenyi n’ibyangombwa bohereje ari ukuri."
+        ],
+        "bullets": [
+          "Ubusabe bwose buhita bwoherezwa mu buyobozi bw’abakozi bw’ikigo cyatanze itangazo.",
+          "Konti y’Umuyobozi Mukuru w’Urubuga ntishobora gusaba akazi.",
+          "BizTrade Africa ntiyizeza ikizamini cyangwa guhabwa akazi."
+        ],
+        "clauseNote": "Itangazo ry’akazi ry’impimbano cyangwa CV y’igihimbano bihita bikurwaho."
+      },
+      {
+        "id": "intellectual-property",
+        "shortTitle": "Umutungo w’Ubwenge",
+        "title": "Umutungo mu by’Ubwenge & Uruhushya rwo Gukoresha",
+        "summary": "Birinda porogaramu ya SOFTWORLD ariko bigaha ikigo uburenganzira ku makuru yacyo.",
+        "paragraphs": [
+          "Porogaramu yose, kode, imiterere y’ububiko, imigaragarire, ibirango n’inyandiko za BizTrade Africa—byubatswe na SOFTWORLD—ni umutungo bwite urinzwe n’amategeko.",
+          "Iyo wubahirije aya mategeko kandi ukishyura ifatabuguzi, uhabwa uruhushya rwihariye rutagurishwa rwo gukoresha uru rubuga mu bucuruzi bwawe.",
+          "Ugumana uburenganzira ku birango byawe, amafoto y’ibicuruzwa n’inyandiko z’imari, ariko ugaha BizTrade Africa uburenganzira bwo kubika no kugaragaza ibyo watangaje ku rubuga."
+        ],
+        "bullets": [
+          "Ntugakopiye, ntukigane cyangwa ngo ugurishe porogaramu yacu nk’iyawe.",
+          "Ntukavaneho izina 'Developed by SOFTWORLD' cyangwa ibimenyetso by’umutungo.",
+          "Ibitekerezo byo kunoza urubuga bishobora gukoreshwa nta kiguzi."
+        ],
+        "clauseNote": "Gukoresha cyangwa gukwirakwiza porogaramu mu buryo butemewe bihagarika uruhushya rwawe."
+      },
+      {
+        "id": "liability",
+        "shortTitle": "Ubushobozi & Inshingano",
+        "title": "Imipaka y’Ubushobozi, Icyizere & Indishyi",
+        "summary": "Bisobanura imipaka y’inshingano, impanuka za murandasi, n’indishyi ntarengwa.",
+        "paragraphs": [
+          "Nubwo BizTrade Africa ikora uko ishoboye ngo serivisi ihoraho, imikorere ya murandasi, itumanaho n’abishyuza bo hanze bishobora kugira ibibazo tutagenga. Urubuga rutangwa uko ruri ('AS IS' na 'AS AVAILABLE') nta bwishingizi bwo kutazigera ruhagarara.",
+          "Mu rugero rwose rwemewe n’amategeko, BizTrade Africa cyangwa SOFTWORLD ntibabazwa ibihombo bitaziguye, inyungu zabuze, ubukererwe bw’abishyuza bo hanze cyangwa ibibazo bitewe n’amakosa y’umukoresha cyangwa kwibwa kw’ijambobanga.",
+          "Inshingano rusange y’indishyi ya BizTrade Africa na SOFTWORLD ku kirego cyose giturutse kuri aya mategeko ntishobora kurenga amafaranga y’ifatabuguzi ikigo cyishyuye mu mezi atatu (3) abanziriza icyo kibazo (cyangwa 50,000 RWF ku mukoresha utishyura).",
+          "Wemera kurinda no kwishyura indishyi BizTrade Africa na SOFTWORLD ku birego by’abandi, amande y’imisoro cyangwa impaka zituruka ku bucuruzi bwawe cyangwa amashusho wohereje."
+        ],
+        "bullets": [
+          "Ibiza Bitagengwa: nta ruhande rubazwa ihagarara riturutse ku ibura ry’amashanyarazi, ibiza cyangwa amabwiriza ya Leta.",
+          "Amakosa y’Ubucuruzi: amakosa y’abakoresha ba POS cyangwa kwemeza Mobile Money bitagenzuwe abazwa ikigo.",
+          "Kwiteganyiriza: ibigo bisabwa gusohora buri kwezi raporo za PDF/CSV z’inyandiko z’ingenzi."
+        ],
+        "clauseNote": "Iyi mipaka y’Ubushobozi igena uko inshingano zigabanywa hashingiwe ku biciro by’ifatabuguzi."
+      },
+      {
+        "id": "termination-governing-law",
+        "shortTitle": "Gusesa & Amategeko",
+        "title": "Guhagarikwa, Gusesa & Amategeko Agenga",
+        "summary": "Bireba guhagarika konti zishe amategeko, gufunga ku bushake n’inkiko za Kigali.",
+        "paragraphs": [
+          "BizTrade Africa ishobora guhagarika by’agateganyo cyangwa burundu konti yishe Imyitwarire y’Abakoresha, itishyuye nyuma y’igihe cy’imbabazi, ikora uburiganya cyangwa ibangamiye umutekano.",
+          "Nyir’ikigo ashobora gusaba gufunga urubuga rwe amaze kwishyura imyenda yose y’ifatabuguzi no gusohora amakuru ye. Ingingo ku Mutungo w’Ubwenge, amafaranga agomba kwishyurwa, Ubushobozi n’Amategeko Agenga zikomeza gukurikizwa.",
+          "Aya Mategeko agengwa n’amategeko ya Repubulika y’u Rwanda. Impaka zibonetse zibanza gukemurwa mu bwumvikane mu minsi cumi n’itanu (15) mbere yo gushyikirizwa inkiko zibifitiye ububasha i Kigali."
+        ],
+        "bullets": [
+          "Inyandiko z’amategeko zoherezwa kuri imeyili y’ubufasha igaragara kuri uru rupapuro.",
+          "Niyo ingingo imwe yaba itagikora, izindi zose zikomeza kugira agaciro."
+        ],
+        "clauseNote": "Ubutumwa bwose bw’amategeko bugomba kugaragaza izina ry’ikigo na imeyili yacyo."
+      }
+    ],
+    "privacySections": [
+      {
+        "id": "privacy-scope",
+        "title": "Icyemezo cy’Ubuzima Bwite & Inshingano ku Makuru",
+        "paragraphs": [
+          "BizTrade Africa yubaha ubuzima bwite bw’abayobozi b’ibigo, abakozi, abasaba akazi n’abakiriya. Ku bijyanye no gucunga konti, umutekano n’urutonde rusange, BizTrade Africa ni yo iyobora amakuru. Ku makuru y’igurisha n’ububiko yinjizwa n’ikigo, icyo kigo ni cyo kiyagenga maze BizTrade Africa ikayabungabunga mu izina ryacyo."
+        ]
+      },
+      {
+        "id": "data-collected",
+        "title": "Amakuru Dukusanya",
+        "paragraphs": [
+          "Dukusanya gusa amakuru akenewe mu kwinjira muri konti, gucunga amashami, gutunganya komande, gusaba akazi no kurinda umutekano."
+        ],
+        "bullets": [
+          "Amakuru y’umwirondoro: amazina, imeyili, telefoni (+250 cyangwa iy’akarere), uruhare n’ifoto ya konti.",
+          "Amakuru y’ikigo: izina ry’ikigo, icyiciro, TIN, aho amashami aherereye, ifaranga, imisoro, ibicuruzwa, igurisha rya POS n’ibyasohotse.",
+          "Amakuru y’ubusabe bw’akazi: CV, amabaruwa asaba akazi, amashuri, uburambe n’aho ubusabe bugeze.",
+          "Amakuru ya tekiniki: igihe winjiriye, ururimi n’insanganyamatsiko, uburinzi bwa IP n’inyandiko z’ubugenzuzi."
+        ]
+      },
+      {
+        "id": "how-we-use-data",
+        "title": "Uko Dukoresha Amakuru Yakusanyijwe",
+        "paragraphs": [
+          "Amakuru yawe akoreshwa gusa mu gutanga no kurinda serivisi wasabye kandi ntagurishwa abandi bantu."
+        ],
+        "bullets": [
+          "Kwemeza konti no kubahiriza uburenganzira bwa buri ruhare mu kigo.",
+          "Gutunganya igurisha rya POS, gukurikirana komande, kugabanya ububiko no gukora raporo z’imari.",
+          "Kohereza ubusabe bw’akazi ku kigo gishaka abakozi no kumenyesha abasabye aho bigeze.",
+          "Kohereza ubutumwa bukenewe bw’imikorere n’uburinzi bwa konti."
+        ]
+      },
+      {
+        "id": "tenant-isolation",
+        "title": "Gutandukanya Amakuru y’Ibigo & Ubuyobozi",
+        "paragraphs": [
+          "Buri nyandiko y’ubucuruzi itandukanywa na nimero y’ikigo mu bubiko no muri API. Nta mucuruzi ushobora kureba cyangwa guhindura igurisha n’imyenda y’abakiriya b’ikindi kigo.",
+          "Ibikoresho by’Umuyobozi Mukuru w’Urubuga bikora ku kugenzura ibigo n’amafatabuguzi ; ntibitanga uburenganzira budafite imipaka ku nyandiko bwite z’imari z’ibigo."
+        ]
+      },
+      {
+        "id": "customer-directory-privacy",
+        "title": "Urutonde Rusange, Komande & Uko Zikurikiranwa",
+        "paragraphs": [
+          "Ibigo byemewe bishobora kugaragaza amakuru y’ubucuruzi bwabyo, imyanya y’akazi, ibicuruzwa n’amashusho yamamaza ku rubuga rusange.",
+          "Gukurikirana komande bisaba nimero y’ukuri ya komande na telefoni y’umukiriya kugira ngo aderesi n’ibindi bisobanuro bye bitajya ahagaragara."
+        ]
+      },
+      {
+        "id": "recruitment-privacy",
+        "title": "Ibanga rya CV n’Amadosiye y’Abasaba Akazi",
+        "paragraphs": [
+          "Amadosiye ya CV (PDF/DOCX), amafoto n’ibisubizo byoherejwe bisomwa gusa n’abashinzwe abakozi n’abayobozi b’ikigo nyir’umwanya wasabye.",
+          "Abasaba akazi bashobora gukurikirana aho ubusabe bugeze cyangwa kuvugurura inyandiko zitararangira muri konti yabo."
+        ]
+      },
+      {
+        "id": "media-storage-privacy",
+        "title": "Kubika Amafoto, Inyandiko & Amashusho Yamamaza",
+        "paragraphs": [
+          "Ibirango by’ibigo, amafoto y’ibicuruzwa, inyemezabuguzi, CV n’amashusho yamamaza yoherezwa mu byiciro bibikwa ahantu hacunzwe neza bigafungurwa binyuze mu nzira zigenzuwe.",
+          "Ibice by’amashusho bitaruzura bibikwa by’agateganyo kugira ngo bikomeze koherezwa igihe murandasi icikaguritse, hanyuma bigasibwa birangiye cyangwa bisheshwe."
+        ]
+      },
+      {
+        "id": "ai-assistant-privacy",
+        "title": "Umujyanama wa AI mu Bucuruzi & Umutekano",
+        "paragraphs": [
+          "Iyo umukoresha wemewe abajije AI, incamake y’imibare y’ikigo cye yifashishwa gusa mu gusubiza icyo kibazo mu mubare w’ibibazo byemewe ku kwezi.",
+          "Ibiganiro biguma mu rubuga rw’ikigo cyabajije kandi ntibisangirwa n’ibindi bigo."
+        ]
+      },
+      {
+        "id": "cookies-storage",
+        "title": "Cookies, Ububiko bwa Mudasobwa & Igenamiterere",
+        "paragraphs": [
+          "BizTrade Africa ikoresha ububiko bwa mushakisha ku mpamvu z’imikorere gusa, nta bikoresho byo gukurikirana abantu hanze bihari."
+        ],
+        "bullets": [
+          "Ibimenyetso byo kwinjira (tokens) n’ikigo wahisemo gukoreramo.",
+          "Ururimi wahisemo (Icyongereza, Igifaransa, Ikinyarwanda), insanganyamatsiko n’aho amashusho ageze yoherezwa.",
+          "Ububiko bw’igihe gito bufasha impapuro gufunguka vuba."
+        ]
+      },
+      {
+        "id": "data-sharing",
+        "title": "Gusangira Amakuru & Ibyo Amategeko Ategeka",
+        "paragraphs": [
+          "Ntitugurisha cyangwa ngo dukodeshe urutonde rw’abakoresha. Amakuru ashobora kunyura gusa mu bikorwa remezo bya tekiniki bikenewe (seriveri, imeyili, AI yashyizweho) byubahiriza ibanga, cyangwa bikagaragazwa ku itegeko ry’urukiko."
+        ]
+      },
+      {
+        "id": "retention-deletion",
+        "title": "Igihe Amakuru Amara & Gusiba Burundu",
+        "paragraphs": [
+          "Inyandiko z’imari n’ububiko zibikwa igihe ikigo gikora ndetse no mu gihe cy’imbabazi n’ububiko bwemewe n’amategeko.",
+          "Iyo hatanzwe ubusabe bwemejwe bwo gufunga konti no gusiba amakuru, hatabangamiwe inshingano z’imisoro, umwirondoro n’amadosiye bisibwa burundu cyangwa bikagirwa ibitarangwa n’izina."
+        ]
+      },
+      {
+        "id": "privacy-rights-contact",
+        "title": "Uburenganzira Bwawe & Uko Watuvugisha",
+        "paragraphs": [
+          "Nyuma yo kwemeza umwirondoro wawe, ufite uburenganzira bwo kureba amakuru yawe, kuyakosora, gusohora raporo z’ikigo cyangwa gusaba ko asibwa."
+        ],
+        "bullets": [
+          "Vugurura umwirondoro, ijambobanga n’ibikoresho byinjiye mu Igenamiterere rya Konti.",
+          "Andikira imeyili y’ubufasha igaragara hejuru ku bijyanye no gusaba amakuru cyangwa kuyasiba.",
+          "Impinduka zose z’ingenzi zizajya zitangazwa hano hamwe n’itariki nshya."
+        ]
+      }
+    ]
   },
   "jobs": {
     "eyebrow": "Amahirwe y’Akazi kuri BizTrade Africa",
@@ -899,7 +1355,7 @@
     "languagePrefTitle": "Ururimi Rwatoranyijwe mu Koresha",
     "languagePrefDesc": "Hitamo Icyongereza, Ikinyarwanda, cyangwa Igifaransa. Bihinduka ako kanya kandi bikabikwa kuri konti yawe.",
     "themeTitle": "Insanganyamatsiko & Isura",
-    "themeDesc": "Hitamo Urumuri, Umwijima, cyangwa Sisitemu. Bibikwa ako kanya kuri konti yawe.",
+    "themeDesc": "Hinduranya hagati y’Urumuri n’Umwijima. Bibikwa ako kanya kuri konti yawe.",
     "dashLayoutTitle": "Imiterere y’Ikibaho Bwite & Uduce",
     "dashLayoutDesc": "Hindura imiterere y’ikibaho cyawe gusa. Uburenganzira bw’inshingano bukomeza gukurikizwa.",
     "spacingDensity": "Umubyimba w’Imigaragarire",
@@ -944,7 +1400,7 @@
   "dashboard": {
     "noWorkspaceTitle": "Nta Kigo cy’Ubucuruzi Cyatoranyijwe",
     "noWorkspaceDesc": "Ibigo by’ubucuruzi byandikwa kandi bigashyirwaho n’Umuyobozi Mukuru wa Sisitemu.",
-    "openSuperAdmin": "Fungura Ubuyobozi Bukuru",
+    "openSuperAdmin": "Fungura PSACC",
     "fallbackTitle": "Ikibaho cy’Ubucuruzi",
     "liveMetrics": "Imibare y’Ako Kanya",
     "allBranches": "Amashami Yose Hamwe",
@@ -991,7 +1447,33 @@
     "unitsSold": "Hacurujwe {{count}}",
     "salesByBranch": "Igurisha ku Ishami",
     "recentAuditActivity": "Ibikorwa Biheruka mu Bugenzuzi",
-    "systemUser": "Sisitemu"
+    "systemUser": "Sisitemu",
+    "widgetMonthlyTrends": "Inyungu & Igurisha bya Buri Kwezi",
+    "monthlyTrendsTitle": "Imiterere y'Inyungu n'Igurisha bya Buri Kwezi",
+    "monthlyTrendsSubtitle": "Amezi {{months}} aheruka · Inyungu yose {{totalRevenue}} · Igurisha {{totalOrders}}",
+    "range6Months": "Amezi 6",
+    "range12Months": "Amezi 12",
+    "modeRevenueVolume": "Inyungu & Igurisha",
+    "modeFinancialMix": "Inyungu vs Ikiguzi",
+    "modeTicketTrend": "Impuzandengo y'Igurisha",
+    "momVsLastMonth": "Ukwezi gushize: {{amount}}",
+    "momFirstActiveMonth": "Ukwezi kwa mbere kwakozwemo",
+    "monthlyAvgRevenue": "Impuzandengo/Kwezi",
+    "windowOrdersLabel": "Ibikorwa {{count}} byarangiye",
+    "avgTicketLabel": "Impuzandengo (AOV)",
+    "peakMonthLabel": "Ukwezi Kwabaye Kwiza Cyane",
+    "noPeakYet": "Nta gurisha rirarangira",
+    "seriesRevenue": "Inyungu",
+    "seriesSalesCount": "Ibikorwa by'Igurisha",
+    "seriesExpenses": "Ikiguzi",
+    "seriesNetProfit": "Inyungu Nzima",
+    "seriesAvgTicket": "Impuzandengo ku Gikorwa",
+    "noMonthlySalesYet": "Nta Miterere y'Ukwezi Iraboneka",
+    "completeFirstSaleHint": "Tangira igurisha rya mbere kuri POS cyangwa wemeze komande kugira ngo imibare y'ukwezi n'inyungu igaragare.",
+    "transactionsLabel": "igurisha",
+    "autoSyncOn": "Ivugurura Ryikora: Rifunguye",
+    "autoSyncOff": "Ivugurura Ryikora: Rifunze",
+    "lastSyncedAt": "Yavuguruwe {{time}}"
   },
   "notifications": {
     "title": "Impuruza",
@@ -1309,12 +1791,12 @@
     "refPlaceholder": "Nimero y’Inyandiko"
   },
   "purchases": {
-    "title": "Komande z’Ibyo Kugura & Kwakira Ibicuruzwa",
+    "title": "PO & Kwakira Ibicuruzwa",
     "subtitle": "Ububiko bwiyongera gusa iyo ibicuruzwa byatumijwe byemejwe ko byakiriwe.",
-    "createPo": "Kora Komande yo Kugura",
-    "poCreatedMsg": "Komande yo Kugura yoherejwe (ububiko buzavugururwa nibyakirwa).",
+    "createPo": "PO Nshya",
+    "poCreatedMsg": "PO yoherejwe (ububiko buzavugururwa nibyakirwa).",
     "goodsReceivedMsg": "Ibicuruzwa byakiriwe kuri {{po}}. Ububiko n’umwenda w’ugemura byavuguruwe.",
-    "colPoNum": "Nimero ya PO",
+    "colPoNum": "PO #",
     "colSupplier": "Ugemura",
     "colBranch": "Ishami",
     "colItems": "Ibicuruzwa",
@@ -1324,20 +1806,20 @@
     "colReceiving": "Kwakira",
     "empty": "Nta komande zo kugura zirakorwa.",
     "confirmReceived": "Emeza ko Byakiriwe",
-    "modalTitle": "Komande Nshya yo Kugura",
+    "modalTitle": "PO Nshya (Purchase Order)",
     "supplier": "Ugemura",
     "product": "Igicuruzwa",
     "orderedQty": "Umubare Watanzwe",
     "unitCost": "Igiciro cya Kimwe ({{currency}})",
     "expectedDate": "Itariki Icyizwe ko Bizagereraho",
-    "issuePo": "Ohereza Komande"
+    "issuePo": "Ohereza PO"
   },
   "finance": {
     "title": "Imicungire y’Imari & P&L",
     "subtitle": "Itandukanya neza Inyungu z’Igurisha, Ikiguzi cy’Ibyacurujwe, Inyungu Mbumbe, Amafaranga Yakiriwe, Imyenda n’Ikiguzi.",
     "recordIncome": "Andika Ayinjiye",
     "recordExpense": "Andika Iyasohotse",
-    "tabPnl": "Inyandiko y’Inyungu n’Igihombo",
+    "tabPnl": "Inyandiko ya P&L",
     "tabExpenses": "Ayasohotse ({{count}})",
     "tabIncome": "Izindi Nyungu ({{count}})",
     "incomeStatementTitle": "Inyandiko y’Inyungu (Accrual)",
@@ -2153,15 +2635,15 @@
     "tabSupport": "Ubufasha & Ubutumwa",
     "tabDiagnostics": "Igenzura mu Gihe Nyacyo",
     "tabSettings": "Igenamiterere ry’Urubuga",
-    "tabCredentials": "Ubuyobozi Bukuru",
-    "catSuperAdmin": "Umuyobozi Mukuru w’Urubuga",
-    "catBizAdmin": "Umuyobozi w’Ubucuruzi",
+    "tabCredentials": "Uburenganzira PSA",
+    "catSuperAdmin": "PSA",
+    "catBizAdmin": "Umuyobozi",
     "catEmployee": "Umukozi",
     "catCustomer": "Umukiriya",
     "selectLogoErr": "Hitamo dosiye ya logo (PNG, JPG, JPEG, SVG, cyangwa WEBP).",
-    "loadingControlCenter": "Birimo gufungura ikigo cy’ubuyobozi...",
-    "title": "Ikigo cy’Ubuyobozi Bukuru bwa BizTrade Africa",
-    "subtitle": "Andika ubucuruzi, shingano z’abayobozi b’ubucuruzi, genzura ifatabuguzi, ibikorwa bya sisitemu, n’igenamiterere ry’urubuga.",
+    "loadingControlCenter": "Birimo gufungura PSACC...",
+    "title": "PSACC",
+    "subtitle": "Ikigo cy'Ubuyobozi Bukuru (Platform Super Admin Control Center) — Andika ubucuruzi, shingano z’abayobozi, genzura ifatabuguzi, ibikorwa bya sisitemu, n’igenamiterere ry’urubuga.",
     "registerNewBusiness": "Andika Ubucuruzi Bushya",
     "dismiss": "Funga",
     "kpiRegisteredBiz": "Ubucuruzi Bwanditse",
@@ -2211,7 +2693,7 @@
     "reactivate": "Subizaho",
     "activate": "Emeza",
     "catAll": "Konti Zose",
-    "catSuperAdmins": "Abayobozi Bakuru",
+    "catSuperAdmins": "PSA (Abayobozi Bakuru)",
     "catBizAdmins": "Abayobozi b’Ubucuruzi",
     "catEmployees": "Abakozi",
     "catCustomers": "Abakiriya",
@@ -2368,13 +2850,13 @@
     "monitoringEventsTitle": "Ibikorwa by’Igenzura n’Umutekano",
     "noMonitoringEvents": "Nta bikorwa byanditswe.",
     "resolvedLabel": "Byakemuwe",
-    "devModeTitle": "Uburyo bw'Igerageza & Iterambere (Super Admin)",
-    "devModeDesc": "Fungura uburyo bw'iterambere kugira ngo ugerageze ibintu bishya muri sisitemu. Nimara kubona ko bikora neza, wemeze usubize sisitemu mu buryo busanzwe.",
+    "devModeTitle": "Uburyo bwa Dev Mode & Igerageza (PSA)",
+    "devModeDesc": "Fungura Dev Mode kugira ngo ugerageze ibintu bishya muri sisitemu. Nimara kubona ko bikora neza, wemeze usubize sisitemu mu buryo busanzwe.",
     "devLastConfirmed": "Igenzura riheruka kwemezwa: {{date}} na {{user}}",
-    "turnOnDevBtn": "Fungura Uburyo bw'Iterambere",
-    "turnOffDevBtn": "Funga Uburyo bw'Iterambere",
-    "confirmTurnOffDevBtn": "Genzura & Emeza (Funga Iterambere)",
-    "devBannerMsgLabel": "Ubutumwa bw'uburyo bw'iterambere (Super Admin Gusa)",
+    "turnOnDevBtn": "Fungura Dev Mode",
+    "turnOffDevBtn": "Funga Dev Mode",
+    "confirmTurnOffDevBtn": "Genzura & Emeza (Funga Dev Mode)",
+    "devBannerMsgLabel": "Ubutumwa bwa Dev Mode (PSA Gusa)",
     "stagedFlagsTitle": "Ibice bya Sisitemu biri mu Igerageza",
     "betaAnalyticsFlag": "Isesengura Rishya (Beta)",
     "releaseChecksTitle": "Ibisubizo by'Igenzura rya Sisitemu",

@@ -24,8 +24,9 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { formatDate, formatMoney } from '../utils/format.js';
 import { prefetchRoute } from '../utils/routePrefetch.js';
-import { useExpandableList } from '../utils/listOrder.js';
+import { useExpandableList, useSortFeedback } from '../utils/listOrder.js';
 import ViewMoreFooter from '../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../components/DataSkeleton.jsx';
 
 export function PublicJobsPage() {
   const { t } = useTranslation();
@@ -62,7 +63,10 @@ export function PublicJobsPage() {
     setSearchParams(params, { replace: true });
   }, [debouncedSearch, businessId, employmentType, workMode, setSearchParams]);
 
+  const { isSorting } = useSortFeedback(`${businessId}|${employmentType}|${workMode}`);
+
   const loadJobs = useCallback(async (signal) => {
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
     setLoading(true);
     setError('');
     try {
@@ -73,14 +77,15 @@ export function PublicJobsPage() {
           employment_type: employmentType || undefined,
           work_mode: workMode || undefined,
         },
-        signal,
+        signal: reqSignal,
       });
+      if (reqSignal?.aborted) return;
       setVacancies(data.vacancies || []);
       setBusinesses(data.businesses || []);
     } catch (err) {
-      if (!err.isCanceled) setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!reqSignal?.aborted) setLoading(false);
     }
   }, [debouncedSearch, businessId, employmentType, workMode]);
 
@@ -174,17 +179,25 @@ export function PublicJobsPage() {
         </div>
 
         {error && (
-          <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg">
-            {error}
+          <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg flex items-center justify-between gap-2">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => loadJobs()}
+              className="px-2.5 py-1 font-semibold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0"
+            >
+              {t('common.retry')}
+            </button>
           </div>
         )}
 
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="h-56 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 animate-pulse" />
-            ))}
-          </div>
+        {loading || isSorting ? (
+          <DataSkeleton
+            variant="cards"
+            mode={isSorting ? 'sorting' : 'fetching'}
+            count={6}
+            columns={3}
+          />
         ) : vacancies.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 p-12 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
             <Briefcase className="w-8 h-8 text-slate-400 dark:text-slate-500 mx-auto" />
@@ -313,11 +326,13 @@ export function PublicJobDetailPage() {
     t(`workModes.${val}`, { defaultValue: String(val || 'on_site').replace(/_/g, ' ') });
 
   useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     setError('');
     api
-      .get(`/public/jobs/${id}`)
+      .get(`/public/jobs/${id}`, { signal: controller.signal })
       .then(({ data }) => {
+        if (controller.signal.aborted) return;
         setVacancy(data.vacancy || null);
         setExistingApp(data.existing_application || null);
         if (data.vacancy?.title) {
@@ -392,8 +407,13 @@ export function PublicJobDetailPage() {
           });
         }
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!err?.isCanceled) setError(err.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [id, user?.id]);
 
   const applyTarget = vacancy ? `/jobs/${vacancy.id}/apply` : '/jobs';
@@ -449,7 +469,7 @@ export function PublicJobDetailPage() {
         )}
 
         {loading ? (
-          <div className="h-72 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 animate-pulse" />
+          <DataSkeleton variant="detail" />
         ) : !vacancy ? null : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-8 space-y-6">

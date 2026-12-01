@@ -23,6 +23,7 @@ import PasswordInput from '../../components/PasswordInput.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import UserAvatar from '../../components/UserAvatar.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatDate, formatDateTime, formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 
@@ -71,13 +72,18 @@ export default function PayrollPage() {
   });
   const [busyTxId, setBusyTxId] = useState(null);
 
-  const loadPayroll = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadPayroll = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
+      const reqConfig = signal instanceof AbortSignal ? { signal } : {};
       const { data } = await api.get('/payroll/overview', {
         params: statusFilter ? { status: statusFilter } : {},
+        ...reqConfig,
       });
       setOverview(data);
       if (data.account) {
@@ -90,14 +96,16 @@ export default function PayrollPage() {
         }));
       }
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
     } finally {
       setLoading(false);
     }
   }, [activeBusinessId, statusFilter]);
 
   useEffect(() => {
-    loadPayroll();
+    const controller = new AbortController();
+    loadPayroll(controller.signal);
+    return () => controller.abort();
   }, [loadPayroll]);
 
   useEffect(() => {
@@ -507,6 +515,9 @@ export default function PayrollPage() {
       )}
 
       {/* KPI Metrics Grid */}
+      {loading && !overview ? (
+        <DataSkeleton variant="kpis" count={4} />
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -565,6 +576,7 @@ export default function PayrollPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Due Salary Alerts Banner */}
       {dueActiveConfigs.length > 0 && (
@@ -619,11 +631,11 @@ export default function PayrollPage() {
           {(dueAlertsBox.hasMore || dueAlertsBox.expanded) && (
             <div className="rounded-lg border border-amber-200 dark:border-amber-900 bg-white dark:bg-slate-900 overflow-hidden">
               <ViewMoreFooter
-                shownCount={dueAlertsBox.visibleItems.length}
+                visibleCount={dueAlertsBox.visibleCount}
                 totalCount={dueAlertsBox.totalCount}
-                hasMore={dueAlertsBox.hasMore}
+                initialLimit={6}
                 expanded={dueAlertsBox.expanded}
-                onToggle={dueAlertsBox.toggle}
+                onToggle={dueAlertsBox.toggleExpanded}
               />
             </div>
           )}
@@ -656,6 +668,9 @@ export default function PayrollPage() {
 
       {/* Tab 1: Roster & Payroll Configuration */}
       {tab === 'roster' && (
+        loading && !overview ? (
+          <DataSkeleton variant="table" rows={6} cols={canPay ? 8 : 7} showFooter />
+        ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -681,13 +696,7 @@ export default function PayrollPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {loading && !overview ? (
-                <tr>
-                  <td colSpan={canPay ? 8 : 7} className="py-8 px-4 text-center text-slate-500">
-                    {t('payroll.loadingRoster')}
-                  </td>
-                </tr>
-              ) : employeesBox.totalCount === 0 ? (
+              {employeesBox.totalCount === 0 ? (
                 <tr>
                   <td colSpan={canPay ? 8 : 7} className="py-8 px-4 text-center text-slate-500">
                     {t('payroll.emptyRoster')}
@@ -808,13 +817,14 @@ export default function PayrollPage() {
           </table>
           </div>
           <ViewMoreFooter
-            shownCount={employeesBox.visibleItems.length}
+            visibleCount={employeesBox.visibleCount}
             totalCount={employeesBox.totalCount}
-            hasMore={employeesBox.hasMore}
+            initialLimit={6}
             expanded={employeesBox.expanded}
-            onToggle={employeesBox.toggle}
+            onToggle={employeesBox.toggleExpanded}
           />
         </div>
+        )
       )}
 
       {/* Tab 2: Transactions & Reports */}
@@ -941,11 +951,11 @@ export default function PayrollPage() {
             </table>
             </div>
             <ViewMoreFooter
-              shownCount={txBox.visibleItems.length}
+              visibleCount={txBox.visibleCount}
               totalCount={txBox.totalCount}
-              hasMore={txBox.hasMore}
+              initialLimit={6}
               expanded={txBox.expanded}
-              onToggle={txBox.toggle}
+              onToggle={txBox.toggleExpanded}
             />
           </div>
         </div>
@@ -989,11 +999,11 @@ export default function PayrollPage() {
               )}
             </div>
             <ViewMoreFooter
-              shownCount={batchesBox.visibleItems.length}
+              visibleCount={batchesBox.visibleCount}
               totalCount={batchesBox.totalCount}
-              hasMore={batchesBox.hasMore}
+              initialLimit={6}
               expanded={batchesBox.expanded}
-              onToggle={batchesBox.toggle}
+              onToggle={batchesBox.toggleExpanded}
             />
           </div>
 
@@ -1028,11 +1038,11 @@ export default function PayrollPage() {
               )}
             </div>
             <ViewMoreFooter
-              shownCount={ledgerBox.visibleItems.length}
+              visibleCount={ledgerBox.visibleCount}
               totalCount={ledgerBox.totalCount}
-              hasMore={ledgerBox.hasMore}
+              initialLimit={6}
               expanded={ledgerBox.expanded}
-              onToggle={ledgerBox.toggle}
+              onToggle={ledgerBox.toggleExpanded}
             />
           </div>
         </div>

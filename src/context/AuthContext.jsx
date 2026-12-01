@@ -50,8 +50,14 @@ export function AuthProvider({ children }) {
     normalizeLanguage(localStorage.getItem('biztrade_lang') || localStorage.getItem('bizflow_lang') || i18n.language || 'en')
   );
   const [socket, setSocket] = useState(null);
+  const [socketConnected, setSocketConnected] = useState(false);
   const [loading, setLoading] = useState(Boolean(localStorage.getItem('biztrade_token') || localStorage.getItem('bizflow_token')));
   const logoutPromiseRef = useRef(null);
+  const activeBusinessIdRef = useRef(activeBusinessId);
+
+  useEffect(() => {
+    activeBusinessIdRef.current = activeBusinessId;
+  }, [activeBusinessId]);
 
   const applyLanguageLocally = useCallback((lang) => {
     const next = normalizeLanguage(lang);
@@ -253,25 +259,44 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!token) {
-      if (socket) socket.disconnect();
       setSocket(null);
-      return;
+      setSocketConnected(false);
+      return undefined;
     }
     const client = io({
       auth: { token },
       transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10_000,
+    });
+
+    client.on('connect', () => {
+      setSocketConnected(true);
+      if (activeBusinessIdRef.current) {
+        client.emit('business:join', activeBusinessIdRef.current);
+      }
+    });
+    client.on('disconnect', () => {
+      setSocketConnected(false);
+    });
+    client.on('connect_error', () => {
+      setSocketConnected(false);
     });
     client.on('notification:new', (notif) => {
       setNotifications((prev) => [notif, ...prev]);
     });
+
     setSocket(client);
     return () => {
       client.disconnect();
+      setSocketConnected(false);
     };
   }, [token]);
 
   useEffect(() => {
-    if (socket && activeBusinessId) {
+    if (socket && socket.connected && activeBusinessId) {
       socket.emit('business:join', activeBusinessId);
     }
   }, [socket, activeBusinessId]);
@@ -453,6 +478,7 @@ export function AuthProvider({ children }) {
         notifications,
         language,
         socket,
+        socketConnected,
         loading,
         login,
         logout,

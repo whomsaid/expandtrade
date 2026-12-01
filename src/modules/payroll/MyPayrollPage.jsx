@@ -5,6 +5,7 @@ import { api } from '../../services/api.js';
 import PasswordInput from '../../components/PasswordInput.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatDate, formatDateTime, formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 
@@ -22,14 +23,15 @@ export default function MyPayrollPage() {
   });
   const [saving, setSaving] = useState(false);
 
-  const loadMyPayroll = useCallback(async () => {
+  const loadMyPayroll = useCallback(async (signal) => {
     setLoading(true);
     setError('');
     try {
-      const res = await api.get('/payroll/my');
+      const reqConfig = signal instanceof AbortSignal ? { signal } : undefined;
+      const res = await api.get('/payroll/my', reqConfig);
       setData(res.data || { configs: [], transactions: [], notifications: [] });
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -40,7 +42,9 @@ export default function MyPayrollPage() {
   const notificationsBox = useExpandableList(data.notifications, { initialLimit: 5, sortNewest: true });
 
   useEffect(() => {
-    loadMyPayroll();
+    const controller = new AbortController();
+    loadMyPayroll(controller.signal);
+    return () => controller.abort();
   }, [loadMyPayroll]);
 
   const startEditMomo = (cfg) => {
@@ -86,7 +90,7 @@ export default function MyPayrollPage() {
         </div>
         <button
           type="button"
-          onClick={loadMyPayroll}
+          onClick={() => loadMyPayroll()}
           className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
         >
           <RefreshCw className="w-3.5 h-3.5" />
@@ -109,7 +113,7 @@ export default function MyPayrollPage() {
       <div className="space-y-3">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {loading ? (
-            <div className="h-32 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 animate-pulse" />
+            <DataSkeleton variant="cards" count={2} columns={2} className="lg:col-span-2" />
           ) : configsBox.totalCount === 0 ? (
             <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-8 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
               {t('myPayroll.emptyConfigs')}
@@ -180,11 +184,11 @@ export default function MyPayrollPage() {
         {(configsBox.hasMore || configsBox.expanded) && (
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <ViewMoreFooter
-              shownCount={configsBox.visibleItems.length}
+              visibleCount={configsBox.visibleCount}
               totalCount={configsBox.totalCount}
-              hasMore={configsBox.hasMore}
+              initialLimit={4}
               expanded={configsBox.expanded}
-              onToggle={configsBox.toggle}
+              onToggle={configsBox.toggleExpanded}
             />
           </div>
         )}
@@ -261,6 +265,9 @@ export default function MyPayrollPage() {
           <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 font-bold text-sm text-[#0B192C] dark:text-white">
             {t('myPayroll.historyTitle')}
           </div>
+          {loading && data.transactions.length === 0 ? (
+            <DataSkeleton variant="table" rows={5} cols={7} showFooter className="border-0 rounded-none" />
+          ) : (
           <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
@@ -301,12 +308,13 @@ export default function MyPayrollPage() {
             </tbody>
           </table>
           </div>
+          )}
           <ViewMoreFooter
-            shownCount={transactionsBox.visibleItems.length}
+            visibleCount={transactionsBox.visibleCount}
             totalCount={transactionsBox.totalCount}
-            hasMore={transactionsBox.hasMore}
+            initialLimit={6}
             expanded={transactionsBox.expanded}
-            onToggle={transactionsBox.toggle}
+            onToggle={transactionsBox.toggleExpanded}
           />
         </div>
 
@@ -316,7 +324,9 @@ export default function MyPayrollPage() {
             {t('myPayroll.notificationsTitle')}
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-96 overflow-y-auto">
-            {notificationsBox.totalCount === 0 ? (
+            {loading && data.notifications.length === 0 ? (
+              <DataSkeleton variant="list" rows={4} className="border-0 rounded-none" />
+            ) : notificationsBox.totalCount === 0 ? (
               <div className="p-6 text-center text-slate-500">{t('myPayroll.emptyNotifications')}</div>
             ) : (
               notificationsBox.visibleItems.map((n) => (
@@ -329,11 +339,11 @@ export default function MyPayrollPage() {
             )}
           </div>
           <ViewMoreFooter
-            shownCount={notificationsBox.visibleItems.length}
+            visibleCount={notificationsBox.visibleCount}
             totalCount={notificationsBox.totalCount}
-            hasMore={notificationsBox.hasMore}
+            initialLimit={5}
             expanded={notificationsBox.expanded}
-            onToggle={notificationsBox.toggle}
+            onToggle={notificationsBox.toggleExpanded}
           />
         </div>
       </div>

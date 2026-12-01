@@ -52,6 +52,15 @@ export const BIZTRADE_DOMAIN_TERMS = [
   'erp',
   'ai',
   'assistant',
+  'psacc',
+  'psa',
+  'po',
+  'pnl',
+  'p&l',
+  'hr',
+  'qa',
+  'kpi',
+  'aov',
   'rwanda',
   'kigali',
   'africa',
@@ -370,8 +379,8 @@ export function buildPlatformCatalog({ t, user, memberships, hasPermission, inWo
       label: t('nav.purchases'),
       perm: 'purchases.view',
       iconKey: 'credit-card',
-      brandPriority: 70,
-      keywords: 'biztrade purchases restock purchase orders bills payables',
+      brandPriority: 78,
+      keywords: 'biztrade purchases po purchase orders restock bills payables',
     },
     {
       to: '/app/finance',
@@ -379,7 +388,7 @@ export function buildPlatformCatalog({ t, user, memberships, hasPermission, inWo
       perm: 'finance.view',
       iconKey: 'wallet',
       brandPriority: 76,
-      keywords: 'biztrade finance accounting expenses cashflow profit balance',
+      keywords: 'biztrade finance accounting p&l pnl expenses cashflow profit balance',
     },
     {
       to: '/app/payroll',
@@ -496,7 +505,7 @@ export function buildPlatformCatalog({ t, user, memberships, hasPermission, inWo
       group: t('search.workspaceGroup'),
       iconKey: 'shield-check',
       brandPriority: 92,
-      keywords: 'biztrade super admin governance qa monitoring platform config',
+      keywords: 'biztrade psacc psa platform super admin control center governance qa db dev mode monitoring config',
     });
   }
 
@@ -538,7 +547,7 @@ export function rankSearchCatalog(items, rawQuery, limit = 8, inWorkspace = fals
     for (const tok of tokens) {
       const sLabel = fuzzyTokenMatchScore(tok, labelWords, labelNorm);
       const sSub = fuzzyTokenMatchScore(tok, subWords, subNorm) * 0.75;
-      const sKw = fuzzyTokenMatchScore(tok, kwWords, kwNorm) * 0.85;
+      const sKw = fuzzyTokenMatchScore(tok, kwWords, kwNorm) * 0.98;
       const tokBest = Math.max(sLabel, sSub, sKw);
       if (tokBest >= 24) {
         matchedTokens += 1;

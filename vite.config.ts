@@ -11,6 +11,21 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'react-router-dom',
+        'react-i18next',
+        'i18next',
+        'axios',
+        'lucide-react',
+        'recharts',
+        'socket.io-client',
+      ],
+    },
     build: {
       target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
       cssCodeSplit: true,

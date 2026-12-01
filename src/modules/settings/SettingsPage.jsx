@@ -9,6 +9,7 @@ import ProfilePhotoUploader from '../../components/ProfilePhotoUploader.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import ThemeSelector from '../../components/ThemeSelector.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { AFRICAN_COUNTRIES, formatDate, formatDateTime, formatMoney, getPaymentMethodLabel, PAYMENT_METHOD_LABELS } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 import { validatePasswordStrength } from '../../utils/passwordPolicy.js';
@@ -74,6 +75,7 @@ export default function SettingsPage() {
   const [savingAction, setSavingAction] = useState('');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoProgress, setLogoProgress] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user) return;
@@ -99,7 +101,8 @@ export default function SettingsPage() {
     });
   }, [user]);
 
-  const loadSettingsData = useCallback(async () => {
+  const loadSettingsData = useCallback(async (signal) => {
+    setLoading(true);
     if (workspace?.business) {
       setProfile({
         ...workspace.business,
@@ -110,20 +113,23 @@ export default function SettingsPage() {
       });
     }
     try {
-      const meRes = await api.get('/auth/me');
+      const reqConfig = signal instanceof AbortSignal ? { signal } : undefined;
+      const meRes = await api.get('/auth/me', reqConfig);
       setSecurity({ sessions: meRes.data.sessions || [], loginHistory: meRes.data.loginHistory || [] });
       if (activeBusinessId && canManageBusiness) {
         const [plRes, subRes, logRes] = await Promise.all([
-          api.get('/subscriptions/plans'),
-          api.get('/subscriptions/current'),
-          api.get('/reports/audit-logs'),
+          api.get('/subscriptions/plans', reqConfig),
+          api.get('/subscriptions/current', reqConfig),
+          api.get('/reports/audit-logs', reqConfig),
         ]);
         setPlans(plRes.data.plans || []);
         setSubInfo(subRes.data);
         setAuditLogs(logRes.data.logs || []);
       }
     } catch {
-      // ignore non-critical tabs
+      // ignore non-critical tabs or cancelled fetches
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId, workspace, canManageBusiness]);
 
@@ -133,7 +139,9 @@ export default function SettingsPage() {
   const auditLogsBox = useExpandableList(auditLogs, { initialLimit: 6, sortNewest: true });
 
   useEffect(() => {
-    loadSettingsData();
+    const controller = new AbortController();
+    loadSettingsData(controller.signal);
+    return () => controller.abort();
   }, [loadSettingsData]);
 
   const handleSavePersonal = async (e) => {
@@ -858,6 +866,9 @@ export default function SettingsPage() {
           )}
 
           <div className="space-y-3">
+            {loading && plans.length === 0 ? (
+              <DataSkeleton variant="cards" count={4} columns={4} />
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {plansBox.visibleItems.map((p) => (
                 <div key={p.id} className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
@@ -881,14 +892,15 @@ export default function SettingsPage() {
                 </div>
               ))}
             </div>
+            )}
             {(plansBox.hasMore || plansBox.expanded) && (
               <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
                 <ViewMoreFooter
-                  shownCount={plansBox.visibleItems.length}
+                  visibleCount={plansBox.visibleCount}
                   totalCount={plansBox.totalCount}
-                  hasMore={plansBox.hasMore}
+                  initialLimit={4}
                   expanded={plansBox.expanded}
-                  onToggle={plansBox.toggle}
+                  onToggle={plansBox.toggleExpanded}
                 />
               </div>
             )}
@@ -914,7 +926,9 @@ export default function SettingsPage() {
                 </button>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
-                {sessionsBox.visibleItems.map((s) => (
+                {loading && sessionsBox.totalCount === 0 ? (
+                  <DataSkeleton variant="list" rows={4} className="border-0 rounded-none" />
+                ) : sessionsBox.visibleItems.map((s) => (
                   <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
@@ -942,11 +956,11 @@ export default function SettingsPage() {
               </div>
             </div>
             <ViewMoreFooter
-              shownCount={sessionsBox.visibleItems.length}
+              visibleCount={sessionsBox.visibleCount}
               totalCount={sessionsBox.totalCount}
-              hasMore={sessionsBox.hasMore}
+              initialLimit={6}
               expanded={sessionsBox.expanded}
-              onToggle={sessionsBox.toggle}
+              onToggle={sessionsBox.toggleExpanded}
             />
           </div>
 
@@ -957,7 +971,9 @@ export default function SettingsPage() {
                 {t('settings.recentLogins')}
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
-                {loginHistoryBox.visibleItems.map((h, i) => (
+                {loading && loginHistoryBox.totalCount === 0 ? (
+                  <DataSkeleton variant="list" rows={4} className="border-0 rounded-none" />
+                ) : loginHistoryBox.visibleItems.map((h, i) => (
                   <div key={i} className="py-2 flex justify-between text-slate-700 dark:text-slate-300">
                     <span>{h.was_successful ? t('settings.loginSuccess') : t('settings.loginFailed')} · {h.ip_address}</span>
                     <span className="text-slate-400 tabular-nums">{formatDateTime(h.created_at)}</span>
@@ -966,17 +982,20 @@ export default function SettingsPage() {
               </div>
             </div>
             <ViewMoreFooter
-              shownCount={loginHistoryBox.visibleItems.length}
+              visibleCount={loginHistoryBox.visibleCount}
               totalCount={loginHistoryBox.totalCount}
-              hasMore={loginHistoryBox.hasMore}
+              initialLimit={6}
               expanded={loginHistoryBox.expanded}
-              onToggle={loginHistoryBox.toggle}
+              onToggle={loginHistoryBox.toggleExpanded}
             />
           </div>
         </div>
       )}
 
       {tab === 'audit' && canManageBusiness && (
+        loading && auditLogs.length === 0 ? (
+          <DataSkeleton variant="table" rows={6} cols={5} showFooter />
+        ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -990,7 +1009,9 @@ export default function SettingsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {auditLogsBox.visibleItems.map((log) => (
+              {auditLogsBox.totalCount === 0 ? (
+                <tr><td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">{t('common.noResults')}</td></tr>
+              ) : auditLogsBox.visibleItems.map((log) => (
                 <tr key={log.id}>
                   <td className="py-2.5 px-4 tabular-nums text-slate-500 dark:text-slate-400">{formatDateTime(log.created_at)}</td>
                   <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">{log.user_name || t('settings.systemUser')}</td>
@@ -1003,13 +1024,14 @@ export default function SettingsPage() {
           </table>
           </div>
           <ViewMoreFooter
-            shownCount={auditLogsBox.visibleItems.length}
+            visibleCount={auditLogsBox.visibleCount}
             totalCount={auditLogsBox.totalCount}
-            hasMore={auditLogsBox.hasMore}
+            initialLimit={6}
             expanded={auditLogsBox.expanded}
-            onToggle={auditLogsBox.toggle}
+            onToggle={auditLogsBox.toggleExpanded}
           />
         </div>
+        )
       )}
     </div>
   );

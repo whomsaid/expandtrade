@@ -16,9 +16,10 @@ router.get('/customers', authenticate, requireBusiness, requirePermission('custo
     const { search = '' } = req.query;
     const params = [req.businessId, req.businessId];
     let where = 'WHERE c.business_id = ?';
-    if (search.trim()) {
+    const searchTerm = String(search || '').trim();
+    if (searchTerm) {
       where += ' AND (c.full_name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?)';
-      const t = `%${search.trim()}%`;
+      const t = `%${searchTerm}%`;
       params.push(t, t, t);
     }
     const customers = await query(
@@ -467,8 +468,9 @@ router.patch('/orders/:id/status', authenticate, requireBusiness, requirePermiss
 // Public Customer Order Tracking
 router.get('/public/orders/track', async (req, res, next) => {
   try {
-    const { order_number = '', phone = '' } = req.query;
-    if (!order_number.trim() || !phone.trim()) {
+    const orderNum = String(req.query.order_number || '').trim();
+    const customerPhone = String(req.query.phone || '').trim();
+    if (!orderNum || !customerPhone) {
       return res.status(400).json({ error: 'Order number and phone number are required' });
     }
     const order = await queryOne(
@@ -478,7 +480,7 @@ router.get('/public/orders/track', async (req, res, next) => {
        JOIN businesses b ON b.id = o.business_id
        JOIN branches br ON br.id = o.branch_id
        WHERE o.order_number = ? AND o.customer_phone = ?`,
-      [order_number.trim(), phone.trim()]
+      [orderNum, customerPhone]
     );
     if (!order) return res.status(404).json({ error: 'No matching order found' });
     const history = await query(
@@ -486,7 +488,7 @@ router.get('/public/orders/track', async (req, res, next) => {
        FROM order_status_history h
        JOIN orders o ON o.id = h.order_id
        WHERE o.order_number = ? ORDER BY h.id DESC`,
-      [order_number.trim()]
+      [orderNum]
     );
     res.json({ order, history });
   } catch (err) {
@@ -599,6 +601,11 @@ router.post(
         entityId: r.insertId,
         changes: { amount, category },
       });
+      emitToBusiness(req.businessId, 'finance:updated', {
+        type: 'income',
+        id: r.insertId,
+        amount: roundMoney(amount),
+      });
       res.status(201).json({ id: r.insertId, message: 'Income recorded' });
     } catch (err) {
       next(err);
@@ -679,6 +686,12 @@ router.post(
         );
       }
 
+      emitToBusiness(req.businessId, 'expense:updated', {
+        type: 'created',
+        id: r.insertId,
+        approval_status: status,
+      });
+
       res.status(201).json({ id: r.insertId, approval_status: status });
     } catch (err) {
       cleanupMulterFiles(req);
@@ -715,6 +728,11 @@ router.patch(
         entityType: 'expense',
         entityId: exp.id,
         changes: { amount: exp.amount, decision },
+      });
+      emitToBusiness(req.businessId, 'expense:updated', {
+        type: 'approval',
+        id: exp.id,
+        decision,
       });
       res.json({ message: `Expense ${decision}` });
     } catch (err) {

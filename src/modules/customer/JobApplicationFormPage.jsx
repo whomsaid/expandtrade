@@ -29,6 +29,7 @@ import UserAvatar from '../../components/UserAvatar.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { api } from '../../services/api.js';
 import { formatDate, formatMoney } from '../../utils/format.js';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 const EDUCATION_LEVELS = [
   'Primary',
@@ -242,20 +243,29 @@ export default function JobApplicationFormPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
     setError('');
     setDuplicateInfo(null);
     api
       .post(`/customer/jobs/${vacancyId}/draft`)
-      .then(({ data }) => hydrateFromDraftResponse(data))
+      .then(({ data }) => {
+        if (active) hydrateFromDraftResponse(data);
+      })
       .catch((err) => {
+        if (!active || err?.isCanceled) return;
         if (err.status === 409) {
           setDuplicateInfo({ message: err.message });
         } else {
           setError(err.message);
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [vacancyId, hydrateFromDraftResponse]);
 
   const buildSavePayload = () => {
@@ -495,7 +505,7 @@ export default function JobApplicationFormPage() {
       <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <PublicHeader />
         <main className="flex-1 max-w-5xl mx-auto px-6 py-16 w-full">
-          <div className="h-64 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 animate-pulse" />
+          <DataSkeleton variant="detail" />
         </main>
         <PublicFooter />
       </div>

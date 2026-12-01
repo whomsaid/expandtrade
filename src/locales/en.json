@@ -56,7 +56,7 @@
     "required": "Required",
     "noResults": "No records found.",
     "developedBy": "Developed by",
-    "softworld": "softworld",
+    "softworld": "SOFTWORLD",
     "allRightsReserved": "All rights reserved.",
     "requestTimeout": "Request timed out. Please check your connection and try again.",
     "networkError": "Unable to connect to the server. Check your connection and retry.",
@@ -67,13 +67,20 @@
     "serverErrorFriendly": "Something went wrong while processing your request. Please try again in a moment.",
     "viewMoreCount": "View more ({{count}})",
     "showLess": "Show less",
-    "showingOf": "Showing {{shown}} of {{total}}"
+    "showingOf": "Showing {{shown}} of {{total}}",
+    "fetchingData": "Loading records...",
+    "sortingData": "Sorting records...",
+    "loadingSection": "Loading section...",
+    "errorBoundaryTitle": "Temporary Display Error",
+    "errorBoundaryDesc": "A temporary display error occurred while rendering this section.",
+    "reloadPage": "Reload Page"
   },
   "theme": {
     "ariaLabel": "Theme appearance",
     "light": "Light",
     "dark": "Dark",
-    "system": "System",
+    "switchToLight": "Switch to Light theme",
+    "switchToDark": "Switch to Dark theme",
     "titleSuffix": "theme"
   },
   "language": {
@@ -101,7 +108,7 @@
     "signIn": "Sign In",
     "openWorkspace": "Open Workspace",
     "customerPortal": "Customer Portal",
-    "platformAdmin": "Platform Admin",
+    "platformAdmin": "PSACC",
     "openNav": "Open navigation menu",
     "closeNav": "Close navigation menu",
     "openMenu": "Open menu",
@@ -112,7 +119,7 @@
     "dashboard": "Dashboard",
     "products": "Products",
     "inventory": "Inventory",
-    "pos": "Point of Sale",
+    "pos": "POS",
     "sales": "Sales",
     "orders": "Orders",
     "customers": "Customers",
@@ -122,22 +129,22 @@
     "payroll": "Payroll",
     "myPayroll": "My Payroll",
     "employees": "Employees",
-    "recruitment": "Job Applications",
+    "recruitment": "HR & Jobs",
     "branches": "Branches",
     "ads": "Video Ads",
     "tasks": "Tasks & Chat",
     "whatsapp": "WhatsApp",
     "reports": "Reports",
-    "ai": "AI Assistant",
+    "ai": "AI Advisor",
     "notifications": "Notifications",
     "settings": "Settings",
-    "admin": "Platform Admin",
+    "admin": "PSACC",
     "signOut": "Logout",
     "markAllRead": "Mark all read",
     "noNotifications": "No notifications yet.",
     "viewAllNotifications": "View all notifications",
     "member": "Member",
-    "superAdminRole": "Platform Super Admin",
+    "superAdminRole": "PSA · Super Admin",
     "skipToContent": "Skip to main content",
     "filterMenu": "Jump to module...",
     "clearFilter": "Clear menu filter",
@@ -441,7 +448,7 @@
     "problemsDesc": "Eliminates untracked stock shrinkage, manual receipt errors, unclear cash and mobile money balances, and delays in coordinating branch staff.",
     "productivityTitle": "Organizational Productivity",
     "productivityDesc": "Improves accountability with role-based permissions, audit logs, task assignments, and clear daily profit and operational visibility.",
-    "readFullAbout": "Read full About Us & Developer Profile",
+    "readFullAbout": "Read all about BizTrade Africa",
     "featuresEyebrow": "Platform Capabilities",
     "featuresTitle": "Seventeen integrated modules for complete commercial operations",
     "featuresDesc": "Every department—from front-counter sales, purchasing, and warehouse inventory to finance, staff tasks, and customer ordering—operates on shared, consistent data.",
@@ -751,20 +758,117 @@
     "fullPnlReports": "Full P&L & Export suite",
     "standardDailyReports": "Standard daily reports",
     "requestOnboardingBtn": "Request Business Onboarding",
-    "aboutPageTitle": "Structured Business Management & Employment Infrastructure",
-    "aboutPageDesc": "BizTrade Africa is an all-in-one business-management platform designed to help African businesses manage, grow, and expand their operations across Rwanda and East Africa on one reliable commercial cloud platform.",
+    "aboutPageTitle": "Africa's Unified Platform for Business Operations, Commerce & Employment",
+    "aboutPageDesc": "BizTrade Africa (BTA) is an all-in-one, multi-tenant cloud platform built to help African enterprises run daily point-of-sale trading, track inventory across branches, govern finances and payroll, showcase products and promotional videos, hire talent, and serve customers from one structured system.",
     "rwandaEngineeringTitle": "Rwanda-First Engineering",
     "rwandaEngineeringDesc": "Configured out of the box with Rwandan Franc (RWF), +250 phone validation, Africa/Kigali timezone, configurable VAT rates, and MTN MoMo / Airtel Money tracking.",
     "continentalGrowthTitle": "Built for Continental Growth",
     "continentalGrowthDesc": "Multi-country localization settings allow businesses expanding into Kenya, Uganda, Tanzania, Ghana, or Nigeria to configure regional currencies and tax rules in seconds.",
+    "aboutFull": {
+      "eyebrow": "About BizTrade Africa (BTA)",
+      "leadExtended": "Instead of juggling paper notebooks, disconnected cash tills, unverified Excel sheets, and separate chat groups for orders and hiring, BizTrade Africa gives every department—and every branch—a single source of truth with strict per-business data isolation.",
+      "ctaPrimary": "Explore All Features",
+      "ctaSecondary": "Browse Businesses",
+      "ctaContact": "Request Business Onboarding",
+      "highlights": [
+        { "value": "17+ Modules", "label": "POS, stock, finance, payroll, ads & AI" },
+        { "value": "4 Connected Portals", "label": "Business, Staff, Customer & PSACC" },
+        { "value": "3 Languages", "label": "English, Français & Kinyarwanda" },
+        { "value": "Multi-Tenant Isolation", "label": "Dedicated records per verified business" }
+      ],
+      "purposeEyebrow": "Purpose & Direction",
+      "purposeTitle": "Why BizTrade Africa Exists",
+      "missionTitle": "Our Mission",
+      "missionDesc": "To equip retail shops, wholesalers, pharmacies, hardware suppliers, hospitality venues, and service enterprises across Africa with dependable operational software that eliminates stock leakage, simplifies accounting, and connects merchants directly to customers and job seekers.",
+      "visionTitle": "Our Vision",
+      "visionDesc": "To become the trusted commercial operating backbone across Rwanda, East Africa, and the continent—where every verified business scales multi-branch operations transparently and every customer and candidate discovers verified local opportunities.",
+      "portalsEyebrow": "Who BizTrade Africa Serves",
+      "portalsTitle": "Four Role-Governed Ecosystems Working Together",
+      "portalsDesc": "Every participant interacts with BizTrade Africa through a dedicated, permission-controlled workspace tailored to their responsibilities.",
+      "portals": [
+        {
+          "index": "01",
+          "title": "Business Owners & Administrators",
+          "summary": "Configure company currency, VAT, branches, catalogs, and staff roles while supervising live revenue, expense approvals, payroll runs, supplier payables, video campaigns, recruitment pipelines, and AI business insights."
+        },
+        {
+          "index": "02",
+          "title": "Branch Managers & Operational Staff",
+          "summary": "Cashiers, stock controllers, accountants, and HR officers work inside branch-scoped dashboards covering fast barcode POS, stock transfers, purchase receiving, team tasks, internal messaging, and personal payslips."
+        },
+        {
+          "index": "03",
+          "title": "Customers & Job Seekers",
+          "summary": "Public visitors and registered customers browse verified businesses, watch promotional video showcases, place online orders, track deliveries live, message merchants, post verified reviews, and apply to open job vacancies."
+        },
+        {
+          "index": "04",
+          "title": "Platform Super Admin Control Center (PSACC)",
+          "summary": "Platform administrators onboard and verify businesses, manage RWF monthly and annual subscription plans, respond to support inquiries, review security audit logs, and govern platform-wide defaults."
+        }
+      ],
+      "pillarsEyebrow": "Platform Architecture",
+      "pillarsTitle": "Everything Inside BizTrade Africa",
+      "pillarsDesc": "Built as one connected commercial suite so a POS sale, online order, or supplier delivery automatically updates inventory, finance, and reports.",
+      "pillars": [
+        {
+          "index": "01",
+          "title": "Point of Sale, Storefronts & Video Advertising",
+          "desc": "Run counter checkouts with barcode lookup, SKU search, authorized discounts, and split or partial payments across Cash, Card, MTN MoMo, and Airtel Money. Publish online product catalogs, accept directory orders, track deliveries, and upload chunk-resilient promotional video campaigns.",
+          "links": [
+            { "label": "View Businesses Directory", "to": "/businesses" },
+            { "label": "Track an Order", "to": "/track-order" }
+          ]
+        },
+        {
+          "index": "02",
+          "title": "Multi-Branch Inventory & Supply Chain",
+          "desc": "Manage headquarters and regional outlets under one tenant with branch-isolated quantities, low-stock alerts, immutable stock movement ledgers, inter-branch inventory transfers, supplier directories, purchase orders, and weighted-cost goods receiving.",
+          "links": [
+            { "label": "Explore Operational Modules", "to": "/features" }
+          ]
+        },
+        {
+          "index": "03",
+          "title": "Finance, Payroll & Executive Analytics",
+          "desc": "Track sales revenue, cost of goods sold, gross profit, non-sales income, manager-approved operating expenses, customer credit receivables, and supplier payables. Run recurring staff payroll schedules with payslips, compare branch performance, and export full P&L CSV reports.",
+          "links": [
+            { "label": "Compare RWF Plans", "to": "/pricing" }
+          ]
+        },
+        {
+          "index": "04",
+          "title": "Workforce, Recruitment, AI Advisor & Security",
+          "desc": "Assign granular RBAC permissions to staff, publish verified job openings on the Careers & Jobs portal, review applicants, coordinate teams with tasks and internal messaging channels, receive real-time alerts, and query live workspace data via the AI Business Advisor.",
+          "links": [
+            { "label": "Explore Open Jobs", "to": "/jobs" }
+          ]
+        }
+      ],
+      "modulesIndexTitle": "Complete 17-Module Operational Index",
+      "modulesIndexDesc": "Every workspace module shares consistent, transaction-safe records across your business.",
+      "showAllModulesBtn": "Show All 17 Modules",
+      "showFewerModulesBtn": "Show Summary View",
+      "lifecycleEyebrow": "End-to-End Lifecycle",
+      "lifecycleTitle": "How BizTrade Africa Operates From Onboarding to Daily Trade",
+      "governanceEyebrow": "Trust, Security & Governance",
+      "governanceTitle": "Multi-Tenant Isolation, Retention & Legal Standards",
+      "governanceDesc": "Every business owns all operational, catalog, customer, and financial data created inside its workspace. Strict tenant boundaries keep records isolated across companies, audit trails record key stock and financial events, and defined grace-period retention policies protect business history even if a subscription lapses.",
+      "termsButton": "Read Terms of Service",
+      "privacyButton": "Read Privacy Policy",
+      "closingTitle": "Ready to organize your business or explore verified merchants?",
+      "closingDesc": "Onboard your business through our Kigali support team, compare RWF subscription tiers, or explore live businesses and open positions across the platform.",
+      "closingRegisterBtn": "Create Customer Account",
+      "closingContactBtn": "Contact Our Team"
+    },
     "devSectionEyebrow": "Engineering & Product Development",
     "devSectionTitle": "Developer & Architecture Profile",
     "devSectionDesc": "Designed and engineered with a focus on dependable transaction records, clean multi-tenant isolation, and accessible commercial tooling.",
-    "developedBySoftworld": "Developed by softworld",
-    "defaultDevBio": "Full Stack Developer at softworld specializing in multi-tenant commercial platforms, relational database architecture, and responsive web applications built for African businesses and digital retail—including BizTradeAfrica, Kigali-Store, and ElectroVault.",
+    "developedBySoftworld": "Developed by SOFTWORLD",
+    "defaultDevBio": "Full Stack Developer at SOFTWORLD specializing in multi-tenant commercial platforms, relational database architecture, and responsive web applications built for African businesses and digital retail—including BizTradeAfrica, Kigali-Store, and ElectroVault.",
     "projectVision": "Project Vision",
     "projectVisionDesc": "Equip growing African businesses and digital storefronts with dependable stock tracking, transparent accounting, and structured hiring workflows without unnecessary complexity.",
-    "visitDevPortfolio": "Visit Developer Portfolio",
+    "visitDevPortfolio": "Visit Developer",
     "techSkillsTitle": "Technical Skills & Stack",
     "techSkillsDesc": "Core programming languages, application frameworks, databases, and engineering workflow tools.",
     "techStackCategories": {
@@ -792,8 +896,360 @@
     "statusTimeline": "Status Timeline",
     "termsTitle": "Terms of Service",
     "privacyTitle": "Privacy Policy",
+    "termsEyebrow": "Commercial Platform Agreement",
+    "termsSubtitle": "These Terms of Service form a binding commercial contract governing platform access, User Conduct, Subscription Billing, workspace governance, and Liability across BizTrade Africa.",
+    "privacyEyebrow": "Data Protection & Confidentiality",
+    "privacySubtitle": "This Privacy Policy explains how BizTrade Africa collects, isolates, stores, uses, and protects personal and business records across workspaces, customer portals, and media services.",
+    "legalPlatformLabel": "Platform",
+    "legalUpdatedLabel": "Effective Date",
+    "legalUpdatedDate": "December 1, 2026",
+    "legalContactLabel": "Legal & Support",
+    "legalTocTitle": "Sections in This Document",
+    "termsNavHeading": "Clickable Agreement Sections",
+    "termsNavSubheading": "Select any clause below to jump directly to its terms.",
+    "termsScopeTitle": "Contract vs. Privacy Scope",
+    "termsScopeBody": "These Terms govern legal rights, User Conduct, Subscription Billing, and Liability. Personal data practices are covered separately in our Privacy Policy.",
+    "termsCopyLink": "Copy section link",
+    "termsKeyNoteLabel": "Enforcement Standard",
+    "termsClauseCountLabel": "Clauses",
+    "termsToolbarAria": "Terms of Service reading controls",
+    "termsSearchPlaceholder": "Search clauses (e.g., User Conduct, Subscription Billing, Liability, VAT)...",
+    "termsViewAll": "Full Agreement",
+    "termsViewFocused": "Single Section",
+    "termsExpandAll": "Expand All",
+    "termsCollapseAll": "Collapse All",
+    "termsNoMatch": "No contractual sections matched your search query.",
+    "termsResetSearch": "Show All Sections",
+    "termsVsPrivacyHeading": "Looking for Data Collection & Privacy Rules?",
+    "termsCrossNote": "Unlike these Terms of Service (which govern usage, Subscription Billing, and Liability), our Privacy Policy details data isolation, cookies, retention, and your privacy rights.",
+    "privacyCrossNote": "Review the contractual rules governing subscriptions, User Conduct, billing, and Limitation of Liability in our Terms of Service.",
     "legalP1": "BizTrade Africa operates as a multi-tenant commercial software platform with strict data isolation. Each registered business owns all operational records, product catalogs, customer data, and financial transactions created inside its workspace.",
-    "legalP2": "When a subscription expires, BizTrade Africa preserves tenant records under defined grace-period and retention policies rather than deleting business history unexpectedly. Platform administrators never receive unrestricted access to private tenant financial entries."
+    "legalP2": "When a subscription expires, BizTrade Africa preserves tenant records under defined grace-period and retention policies rather than deleting business history unexpectedly. Platform administrators never receive unrestricted access to private tenant financial entries.",
+    "termsSections": [
+      {
+        "id": "acceptance",
+        "shortTitle": "Acceptance & Scope",
+        "title": "Acceptance of Terms & Contractual Scope",
+        "summary": "Defines how registering, operating a workspace, or placing an order binds you to this agreement.",
+        "paragraphs": [
+          "By registering an account, activating or administering a business workspace, browsing verified storefronts, submitting an online job application, uploading promotional media, or placing an order through BizTrade Africa, you enter into a binding legal agreement governed by these Terms of Service and applicable commercial laws of the Republic of Rwanda and any jurisdiction where you operate.",
+          "If you accept these Terms on behalf of a limited company, sole proprietorship, cooperative, partnership, or institutional entity, you represent and warrant that you hold full legal authority to bind that organization, its branches, and every staff account provisioned inside its tenant workspace.",
+          "If you do not agree to any provision set out across these sections—including User Conduct, Subscription Billing, and Liability—you must immediately discontinue platform access and refrain from submitting registration or transaction records."
+        ],
+        "bullets": [
+          "Applies equally to Business Owners, Managers, Cashiers, Accountants, Inventory Staff, HR Officers, Customers, Job Candidates, and Advertisers.",
+          "Supersedes informal oral assurances or prior marketing summaries unless signed in a separate enterprise addendum.",
+          "Updated versions take effect on the Effective Date published above following reasonable electronic notice."
+        ],
+        "clauseNote": "Continued workspace activity after an updated Effective Date constitutes acceptance of the revised Terms."
+      },
+      {
+        "id": "account-security",
+        "shortTitle": "Account & Role Security",
+        "title": "Account Eligibility, Roles & Credential Security",
+        "summary": "Covers minimum eligibility, explicit role boundaries, and obligation to protect login credentials.",
+        "paragraphs": [
+          "Platform registration is restricted to individuals legally capable of forming binding commercial contracts (at least 18 years of age or duly emancipated under local law) who provide accurate legal names, verifiable email addresses, and reachable telephone numbers (+250 or valid regional dialing codes).",
+          "BizTrade Africa enforces strict role-based access control across every workspace. Users may only execute operations authorized for their assigned role—such as Business Owner, Branch Manager, Accountant, Cashier, Inventory Clerk, HR Officer, Customer, or Candidate—and may never attempt privilege escalation.",
+          "You bear sole responsibility for maintaining password confidentiality, rotating temporary credentials upon first sign-in, locking unattended point-of-sale terminals, and safeguarding active browser sessions against unauthorized local access."
+        ],
+        "bullets": [
+          "Never share a single staff login across multiple cashiers or branch employees.",
+          "Business Owners and Managers must immediately revoke or deactivate memberships when personnel depart.",
+          "Temporary onboarding passwords must be changed before full operational access is granted.",
+          "Suspected credential compromise or suspicious session tokens must be reported immediately to platform support."
+        ],
+        "clauseNote": "Actions executed under authenticated credentials are presumed authorized by the account holder until compromise is reported."
+      },
+      {
+        "id": "workspace-ownership",
+        "shortTitle": "Workspace Ownership",
+        "title": "Business Workspace Ownership & Merchant Authority",
+        "summary": "Establishes merchant ownership of catalogs, pricing, staff rosters, and customer agreements.",
+        "paragraphs": [
+          "Each approved Business Tenant retains exclusive commercial authority and responsibility for all product descriptions, SKU codes, retail and wholesale prices, branch allocations, promotional claims, supplier purchase orders, and customer credit arrangements recorded inside its workspace.",
+          "BizTrade Africa supplies cloud ERP, point-of-sale, recruitment, and storefront software tools; we do not take title to merchandise, inspect physical stock quality, underwrite trade credit, guarantee customer payments, or act as employer or agent for any merchant or candidate.",
+          "Verification or onboarding approval indicates only that the business submitted required administrative details at registration and does not constitute an endorsement, audit certification, or financial guarantee by BizTrade Africa."
+        ],
+        "bullets": [
+          "Merchants are solely responsible for honoring product warranties, returns, delivery timelines, and receipt disclosures.",
+          "Branch-level permissions configured by a Business Owner bind the business as a whole.",
+          "Disputes over defective goods, short deliveries, or wage terms lie strictly between the transacting parties."
+        ],
+        "clauseNote": "Tenant businesses remain independent legal entities responsible for local trade licensing and statutory compliance."
+      },
+      {
+        "id": "user-conduct",
+        "shortTitle": "User Conduct",
+        "title": "User Conduct & Acceptable Platform Use",
+        "summary": "Sets enforceable rules prohibiting unauthorized access, fraud, scraping, counterfeit goods, and abuse.",
+        "paragraphs": [
+          "All users and Business Tenants must operate BizTrade Africa strictly for lawful commerce, transparent bookkeeping, genuine employment recruitment, and accurate customer fulfillment. Conduct that degrades platform stability, misleads buyers, or infringes third-party rights is strictly prohibited.",
+          "Because BizTrade Africa operates as a shared multi-tenant infrastructure serving active businesses simultaneously, no user may probe, stress-test, bypass authentication controls, tamper with request headers, or attempt cross-tenant queries against another business's records or endpoints.",
+          "Automated scraping of storefront catalogs, bulk harvesting of candidate profiles, spamming inquiry forms, or deliberately exhausting AI Business Advisor quotas or chunked media upload endpoints constitutes a material breach of these Terms."
+        ],
+        "bullets": [
+          "Prohibition on Illegal Goods: Never list contraband, stolen property, counterfeit electronics, unlicensed pharmaceuticals, or restricted items.",
+          "Prohibition on Financial Manipulation: Never fabricate sales receipts, counterfeit mobile money transaction IDs, or falsified tax invoices.",
+          "Prohibition on Security Interference: Never inject malicious scripts, reverse-engineer API routes, or circumvent rate-limiting safeguards.",
+          "Prohibition on Impersonation & Harassment: Never misrepresent affiliation with another registered enterprise, regulator, or platform staff.",
+          "Prohibition on Resource Abuse: Never upload corrupted binaries, spam notifications, or exploit resumable upload storage beyond legitimate media."
+        ],
+        "clauseNote": "Violations of User Conduct may trigger immediate token revocation, content takedown, permanent ban, and referral to law enforcement."
+      },
+      {
+        "id": "pos-accounting",
+        "shortTitle": "POS & Tax Records",
+        "title": "Point of Sale, Inventory & Financial Record Accuracy",
+        "summary": "Clarifies merchant duties for VAT/tax configuration, stock reconciliation, and statutory bookkeeping.",
+        "paragraphs": [
+          "Businesses operating POS checkout, inventory adjustments, purchases, payroll, and finance modules are exclusively responsible for verifying product unit prices, VAT or regional tax percentages, discount permissions, cash drawer reconciliations, and MTN MoMo / Airtel Money confirmation references.",
+          "While BizTrade Africa maintains relational transaction integrity, immutable audit timestamps, and double-entry style financial summaries, generated receipts, profit-and-loss statements, and CSV/PDF exports serve as operational aids and do not replace licensed accounting advice or statutory filings (such as EBM or national revenue authority submissions).",
+          "Once a sale or stock deduction is recorded by an authorized cashier or manager, retroactive voids, refunds, and credit settlements must follow your internal authorization rules and remain logged in the workspace audit trail."
+        ],
+        "bullets": [
+          "Configure regional currency (such as RWF, KES, UGX, TZS, GHS, NGN) and local tax rates accurately before live checkout.",
+          "Verify mobile money or bank transfer receipt codes prior to releasing physical inventory.",
+          "Reconcile physical warehouse stock counts regularly against digital inventory balances."
+        ],
+        "clauseNote": "BizTrade Africa is not liable for tax penalties or accounting discrepancies resulting from misconfigured tenant tax rates or unverified manual entries."
+      },
+      {
+        "id": "subscription-billing",
+        "shortTitle": "Subscription Billing",
+        "title": "Subscription Billing, Plan Quotas & Payment Terms",
+        "summary": "Governs monthly and annual billing cycles, plan limits, upgrades, renewals, and fee policies.",
+        "paragraphs": [
+          "Access to BizTrade Africa commercial workspaces, additional branches, active SKU limits, employee seats, advanced financial exports, and monthly AI Business Advisor request allowances is governed by the active subscription tier selected for each business.",
+          "Subscription fees are quoted in Rwandan Francs (RWF) or configured billing currencies on monthly or annual cycles as published on our Pricing page. Payments must be completed through authorized payment channels with verifiable payment references submitted for confirmation.",
+          "Applicable value-added taxes, withholding obligations, telecom transfer charges, or bank processing fees imposed by payment intermediaries are borne by the subscribing business unless explicitly stated otherwise on an official invoice.",
+          "Except where mandatory consumer protection law requires otherwise, confirmed subscription payments for an activated billing cycle are non-refundable once the billing period commences."
+        ],
+        "bullets": [
+          "Upgrades & Add-Ons: Upgrading to a higher plan unlocks expanded branch, SKU, staff, and AI quotas immediately upon payment verification.",
+          "Downgrades: Downgrading to a lower tier takes effect at the next renewal cycle, provided active branches, products, and staff fall within target plan limits.",
+          "Quota Enforcement: Exceeding monthly AI allocations or catalog caps may restrict new additions until upgraded or reset at the next cycle.",
+          "Price Adjustments: Platform plan pricing changes apply only to subsequent renewal periods with advance notice before renewal."
+        ],
+        "clauseNote": "Failure to settle verified Subscription Billing renewals before expiration triggers grace-period restrictions."
+      },
+      {
+        "id": "expiration-retention",
+        "shortTitle": "Expiration & Retention",
+        "title": "Subscription Expiration, Grace Periods & Data Retention",
+        "summary": "Explains read-only grace windows, renewal reactivation, and archival record preservation.",
+        "paragraphs": [
+          "When a business subscription reaches its expiration date without verified renewal, BizTrade Africa transitions the workspace into an overdue grace state rather than erasing operational data immediately.",
+          "During the configured grace period, tenants retain read-only visibility into historical invoices, sales reports, and customer ledgers so management can audit balances and submit renewal payment; however, creating new POS sales, adding branches, or publishing promotions may be temporarily paused.",
+          "Upon verified renewal payment, full write permissions resume automatically without re-onboarding or recreating historical catalogs. If an account remains unpaid beyond the published post-expiration retention period, BizTrade Africa reserves the right to archive or permanently purge stale tenant records."
+        ],
+        "bullets": [
+          "Export critical financial ledgers and customer statements prior to voluntary non-renewal.",
+          "Grace-period duration and retention thresholds follow global platform settings visible to administrators.",
+          "Repeated abuse of grace periods through duplicate workspace creation is prohibited."
+        ],
+        "clauseNote": "Timely renewal preserves uninterrupted checkout, storefront visibility, and active recruitment listings."
+      },
+      {
+        "id": "advertising-rules",
+        "shortTitle": "Advertising Standards",
+        "title": "Advertising Videos & Promotional Content Standards",
+        "summary": "Regulates promotional video uploads, media ownership, truth-in-advertising, and moderation.",
+        "paragraphs": [
+          "Authorized business workspaces and Platform Super Administrators may upload promotional video advertisements and storefront media using our chunked upload and streaming pipeline, subject to file format, resolution, and maximum size constraints.",
+          "Every advertiser represents and warrants that all video footage, voiceovers, music tracks, logos, prices, and promotional claims are original or properly licensed, do not infringe copyright or trademark rights, and accurately reflect real-world product availability.",
+          "BizTrade Africa reserves the absolute right to unpublish, reject, or delete draft or live advertisements—whether attached to a business or published standalone—that contain deceptive pricing, unlawful goods, hate speech, adult content, or technical corruption."
+        ],
+        "bullets": [
+          "Published advertisements appear publicly on storefront directories and video playback feeds.",
+          "Promotional offers must state truthful validity conditions and stock availability.",
+          "Repeated policy violations may result in permanent suspension of media upload privileges."
+        ],
+        "clauseNote": "Advertisers assume sole legal responsibility for intellectual property clearances and consumer advertising claims."
+      },
+      {
+        "id": "recruitment-terms",
+        "shortTitle": "Jobs & Recruitment",
+        "title": "Jobs Marketplace & Recruitment Conduct",
+        "summary": "Establishes fair hiring rules, ban on applicant fees, and truthful candidate applications.",
+        "paragraphs": [
+          "Approved businesses may publish open job vacancies specifying genuine job titles, work modes, locations, responsibilities, qualification criteria, and realistic closing dates. Vacancies may not be posted as disguised lead-generation traps or multi-level recruitment schemes.",
+          "Hiring businesses are strictly prohibited from demanding upfront application fees, training deposits, or unauthorized identity fees from candidates discovered through BizTrade Africa.",
+          "Candidates submitting profiles, diplomas, certificates, and CVs warrant that all uploaded qualifications and employment histories are genuine and free of forgery."
+        ],
+        "bullets": [
+          "Applications are routed directly to the hiring business's recruitment pipeline.",
+          "Platform Super Admin accounts oversee governance and are barred from submitting job applications.",
+          "BizTrade Africa does not guarantee interviews, employment offers, or salary outcomes."
+        ],
+        "clauseNote": "Fraudulent job postings or forged candidate documents will be removed immediately upon report."
+      },
+      {
+        "id": "intellectual-property",
+        "shortTitle": "Intellectual Property",
+        "title": "Platform Intellectual Property & Limited License",
+        "summary": "Protects SOFTWORLD software ownership while affirming tenant ownership of uploaded content.",
+        "paragraphs": [
+          "All software architecture, source code, database schemas, visual layouts, UI components, documentation, and trademarks powering BizTrade Africa—engineered by SOFTWORLD—are proprietary intellectual property protected under applicable copyright and industrial property laws.",
+          "Subject to continuous compliance with these Terms and timely Subscription Billing, BizTrade Africa grants you a limited, revocable, non-exclusive, non-transferable license to access the web application solely for authorized commercial or customer portal use.",
+          "You retain all ownership rights to your uploaded logos, product photography, accounting records, and business-authored copy, while granting BizTrade Africa a limited operational license to host, format, cache, and display published storefront and advertisement media."
+        ],
+        "bullets": [
+          "No copying, cloning, reselling, white-labeling, or creating derivative SaaS products from our codebase.",
+          "No removing 'Developed by SOFTWORLD' attributions, copyright notices, or platform watermarks.",
+          "Suggestions or feature feedback submitted to support may be incorporated without royalty obligation."
+        ],
+        "clauseNote": "Unauthorized reproduction or redistribution of platform software violates copyright law and terminates your license."
+      },
+      {
+        "id": "liability",
+        "shortTitle": "Liability",
+        "title": "Limitation of Liability, Disclaimers & Indemnification",
+        "summary": "Defines service disclaimers, exclusion of consequential losses, liability caps, and indemnity.",
+        "paragraphs": [
+          "While BizTrade Africa engineers redundant backups and high-availability endpoints, commercial software depends on public internet backbones, mobile telecom networks, browser environments, and third-party payment gateways outside our control. Accordingly, the platform is provided on an 'AS IS' and 'AS AVAILABLE' basis without implied warranties of uninterrupted uptime or fitness for a particular regulatory filing.",
+          "To the fullest extent permitted by applicable law, neither BizTrade Africa, its affiliates, nor its developer SOFTWORLD shall be liable for indirect, incidental, special, punitive, or consequential damages—including lost revenue, lost profits, missed sales during network outages, third-party payment delays, or data corruption arising from user-entered errors or compromised staff credentials.",
+          "In no event shall the aggregate cumulative liability of BizTrade Africa and SOFTWORLD for any claim arising out of or relating to these Terms or platform usage exceed the total subscription fees actually paid by your Business Tenant to BizTrade Africa during the three (3) months immediately preceding the event giving rise to liability (or 50,000 RWF for non-paying public visitors).",
+          "You agree to indemnify, defend, and hold harmless BizTrade Africa and SOFTWORLD from third-party claims, regulatory fines, copyright infringement demands, tax assessments, or employment disputes resulting from your workspace operations, uploaded advertisements, or breach of these Terms."
+        ],
+        "bullets": [
+          "Force Majeure: Neither party is liable for delays caused by grid blackouts, submarine cable cuts, natural disasters, or governmental orders.",
+          "Merchant Allocation: Financial errors caused by cashier mispricing or unverified MoMo approvals rest solely with the Business Tenant.",
+          "Risk Mitigation: Merchants are advised to maintain regular local CSV/PDF exports of critical monthly ledgers."
+        ],
+        "clauseNote": "These Liability limits reflect the allocation of commercial risk underlying our subscription pricing tiers."
+      },
+      {
+        "id": "termination-governing-law",
+        "shortTitle": "Termination & Law",
+        "title": "Suspension, Termination & Governing Law",
+        "summary": "Covers breach enforcement, voluntary account closure, survival clauses, and Kigali jurisdiction.",
+        "paragraphs": [
+          "BizTrade Africa may temporarily restrict, suspend, or permanently terminate access to any user or workspace without prior notice if we reasonably determine a material breach of User Conduct, non-payment beyond grace windows, payment fraud, or an active security threat to other tenants.",
+          "Business Owners may request voluntary workspace closure at any time through support after settling outstanding Subscription Billing dues and exporting desired accounting records. Provisions relating to Intellectual Property, Subscription Billing balances due, Limitation of Liability, Indemnification, and Governing Law survive account termination.",
+          "These Terms of Service are governed by and construed exclusively under the laws of the Republic of Rwanda, without regard to conflict-of-law principles. Parties shall first attempt good-faith amicable resolution within fifteen (15) days of written notice before submitting unresolved disputes to the competent courts sitting in Kigali, Rwanda."
+        ],
+        "bullets": [
+          "Written legal notices may be delivered electronically to the verified support email displayed on this page.",
+          "If any single clause is held unenforceable, remaining contractual provisions continue in full legal force."
+        ],
+        "clauseNote": "All legal notices and dispute escalations must reference your registered business name and workspace email."
+      }
+    ],
+    "privacySections": [
+      {
+        "id": "privacy-scope",
+        "title": "Privacy Commitment & Data Roles",
+        "paragraphs": [
+          "BizTrade Africa respects the privacy of business owners, employees, job applicants, and retail customers. For account administration, security logs, and public directory operations, BizTrade Africa acts as Data Controller. For operational sales, inventory, and payroll-related business records created inside a tenant workspace, the registered Business acts as Data Controller and BizTrade Africa processes data strictly on its behalf."
+        ]
+      },
+      {
+        "id": "data-collected",
+        "title": "Categories of Information We Collect",
+        "paragraphs": [
+          "We collect only the information needed to authenticate users, run multi-branch commerce workflows, deliver customer orders, process job applications, and maintain platform security."
+        ],
+        "bullets": [
+          "Account & Identity Data: Full name, email address, phone number (+250 or regional code), role, and profile avatar.",
+          "Business Workspace Data: Company name, sector, TIN/registration identifiers, branch addresses, currencies, tax rates, catalogs, POS sales, expenses, and supplier ledgers.",
+          "Recruitment Data: Candidate CVs, cover letters, education level, years of experience, and application status notes.",
+          "Technical & Security Data: Session metadata, browser timezone/language preferences, IP rate-limiting counters, and audit trail timestamps."
+        ]
+      },
+      {
+        "id": "how-we-use-data",
+        "title": "How We Use Collected Information",
+        "paragraphs": [
+          "Your data is used strictly to operate and protect the services you request—never sold to external data brokers."
+        ],
+        "bullets": [
+          "Authenticating users, verifying email/account status, and enforcing role-based workspace permissions.",
+          "Executing POS checkout, order tracking, stock deductions, and financial reporting inside the owning business.",
+          "Routing verified job applications to the hiring business and notifying candidates of status updates.",
+          "Sending essential operational notifications, invoice reminders, and security alerts."
+        ]
+      },
+      {
+        "id": "tenant-isolation",
+        "title": "Multi-Tenant Data Isolation & Administrative Boundaries",
+        "paragraphs": [
+          "Every business record in BizTrade Africa is scoped by tenant business identifier at the database and API middleware layers. One merchant cannot view, search, or modify another merchant's sales, customer balances, or private operational entries.",
+          "Platform Super Admin tools focus on tenant verification, subscription status, aggregate platform metrics, and support diagnostics; administrators do not receive unrestricted access to private tenant financial line items without an authorized support need."
+        ]
+      },
+      {
+        "id": "customer-directory-privacy",
+        "title": "Public Storefronts, Orders & Tracking Visibility",
+        "paragraphs": [
+          "Approved businesses may choose to display public storefront information—such as business name, city, logo, contact email/phone, open job vacancies, and published products or video ads—in the public directory.",
+          "Order tracking requires both a valid order number and matching customer phone number so private customer delivery details are never exposed to unauthenticated visitors."
+        ]
+      },
+      {
+        "id": "recruitment-privacy",
+        "title": "Candidate CVs & Applicant Confidentiality",
+        "paragraphs": [
+          "CV files (PDF/DOCX), profile images, and application responses uploaded on the Jobs portal are shared solely with authorized HR Officers, Managers, and Business Owners of the specific business to which the candidate applied.",
+          "Applicants may view application tracking stages and update or withdraw draft applications directly from their Candidate Portal."
+        ]
+      },
+      {
+        "id": "media-storage-privacy",
+        "title": "Uploaded Media, Documents & Video Storage",
+        "paragraphs": [
+          "Business logos, product images, receipt attachments, candidate CVs, and resumable chunked advertising videos are stored in controlled server storage directories and served through validated media routes.",
+          "Incomplete chunked video uploads are temporarily staged on disk to enable pause-and-resume reliability and are cleaned up when canceled, finalized, or expired."
+        ]
+      },
+      {
+        "id": "ai-assistant-privacy",
+        "title": "AI Business Advisor & Data Handling",
+        "paragraphs": [
+          "When authorized users invoke the built-in Business Advisor, summarized workspace metrics (such as recent revenue totals, low-stock counts, or expense categories) are included as context solely to answer the prompt within the tenant's monthly AI quota.",
+          "Prompts and responses are scoped to the requesting user's workspace thread and are not exposed to other tenants or public directories."
+        ]
+      },
+      {
+        "id": "cookies-storage",
+        "title": "Cookies, Local Storage & Preference Persistence",
+        "paragraphs": [
+          "BizTrade Africa uses minimal browser storage solely for functional reliability rather than third-party advertising trackers."
+        ],
+        "bullets": [
+          "Authentication tokens and active business workspace selection to keep your session intact.",
+          "UI preferences including selected language (English, Français, Kinyarwanda), light/dark theme, and resumable video upload checkpoints.",
+          "Short-lived client response caching to accelerate repeated catalog or configuration loads."
+        ]
+      },
+      {
+        "id": "data-sharing",
+        "title": "Data Sharing, Infrastructure & Legal Disclosures",
+        "paragraphs": [
+          "We do not sell or rent user lists. Data may only be processed by essential technical infrastructure providers (cloud hosting, email delivery, and configured AI inference endpoints) bound by confidentiality obligations, or disclosed if compelled by a valid court order or statutory legal requirement."
+        ]
+      },
+      {
+        "id": "retention-deletion",
+        "title": "Data Retention, Grace Periods & Deletion",
+        "paragraphs": [
+          "Operational financial and inventory records are retained while a business account remains active and throughout configured post-expiration grace and archival periods so merchants can meet statutory bookkeeping obligations and renew seamlessly.",
+          "Upon verified closure or deletion requests—subject to mandatory tax or fraud-prevention hold requirements—personal profile records and uploaded files are permanently purged or anonymized."
+        ]
+      },
+      {
+        "id": "privacy-rights-contact",
+        "title": "Your Privacy Rights & How to Contact Us",
+        "paragraphs": [
+          "Subject to identity verification and applicable data protection law, you have the right to access your personal data, correct inaccurate profile records, export business data reports, object to certain non-essential processing, or request deletion of your account."
+        ],
+        "bullets": [
+          "Update account details, active sessions, and passwords anytime inside Workspace Settings.",
+          "Contact our Kigali privacy & support team using the support email shown at the top of this policy for data access, export, or erasure inquiries.",
+          "Material policy updates will be published on this page with an updated Effective Date."
+        ]
+      }
+    ]
   },
   "jobs": {
     "eyebrow": "BizTrade Africa Careers",
@@ -899,7 +1355,7 @@
     "languagePrefTitle": "Preferred Application Language",
     "languagePrefDesc": "Choose English, Kinyarwanda, or French. Updates immediately and saves to your account.",
     "themeTitle": "Theme & Appearance",
-    "themeDesc": "Choose Light Mode, Dark Mode, or System Default. Saved automatically to your account.",
+    "themeDesc": "Toggle between Light Mode and Dark Mode. Saved automatically to your account.",
     "dashLayoutTitle": "Personal Dashboard Layout & Widgets",
     "dashLayoutDesc": "Customize only your personal workspace view and accessible widgets. Role permissions remain enforced on all data.",
     "spacingDensity": "Interface Spacing Density",
@@ -944,7 +1400,7 @@
   "dashboard": {
     "noWorkspaceTitle": "No Active Business Workspace Selected",
     "noWorkspaceDesc": "Business workspaces are registered and assigned by the Platform Super Admin.",
-    "openSuperAdmin": "Open Platform Super Admin",
+    "openSuperAdmin": "Open PSACC",
     "fallbackTitle": "Business Dashboard",
     "liveMetrics": "Live Database Metrics",
     "allBranches": "All Branches Combined",
@@ -991,7 +1447,33 @@
     "unitsSold": "{{count}} units sold",
     "salesByBranch": "Sales by Branch",
     "recentAuditActivity": "Recent Audit Activity",
-    "systemUser": "System"
+    "systemUser": "System",
+    "widgetMonthlyTrends": "Monthly Revenue & Sales",
+    "monthlyTrendsTitle": "Monthly Revenue & Sales Trends",
+    "monthlyTrendsSubtitle": "Last {{months}} months · {{totalRevenue}} total revenue · {{totalOrders}} orders",
+    "range6Months": "6 Months",
+    "range12Months": "12 Months",
+    "modeRevenueVolume": "Revenue & Orders",
+    "modeFinancialMix": "Revenue vs Expenses",
+    "modeTicketTrend": "Avg Ticket",
+    "momVsLastMonth": "Prev. month: {{amount}}",
+    "momFirstActiveMonth": "First active month",
+    "monthlyAvgRevenue": "Monthly Avg. Rev.",
+    "windowOrdersLabel": "{{count}} completed orders",
+    "avgTicketLabel": "AOV (Avg Order)",
+    "peakMonthLabel": "Peak Month",
+    "noPeakYet": "No completed sales yet",
+    "seriesRevenue": "Revenue",
+    "seriesSalesCount": "Sales Orders",
+    "seriesExpenses": "Expenses",
+    "seriesNetProfit": "Net Profit",
+    "seriesAvgTicket": "Avg Ticket",
+    "noMonthlySalesYet": "No Monthly Revenue Trends Recorded Yet",
+    "completeFirstSaleHint": "Record your first sale in POS or approve orders to unlock monthly revenue, profit, and transaction trend curves.",
+    "transactionsLabel": "orders",
+    "autoSyncOn": "Auto-Sync: On",
+    "autoSyncOff": "Auto-Sync: Off",
+    "lastSyncedAt": "Updated {{time}}"
   },
   "notifications": {
     "title": "Notifications",
@@ -1309,12 +1791,12 @@
     "refPlaceholder": "Reference Number"
   },
   "purchases": {
-    "title": "Purchase Orders & Goods Receiving",
+    "title": "POs & Goods Receiving",
     "subtitle": "Inventory increases strictly when ordered goods are physically confirmed received.",
-    "createPo": "Create Purchase Order",
-    "poCreatedMsg": "Purchase Order issued (inventory will update upon physical goods receipt).",
+    "createPo": "New PO",
+    "poCreatedMsg": "PO issued (inventory updates upon physical goods receipt).",
     "goodsReceivedMsg": "Goods received for {{po}}. Stock and supplier balance updated.",
-    "colPoNum": "PO Number",
+    "colPoNum": "PO #",
     "colSupplier": "Supplier",
     "colBranch": "Branch",
     "colItems": "Items",
@@ -1324,7 +1806,7 @@
     "colReceiving": "Receiving",
     "empty": "No purchase orders created yet.",
     "confirmReceived": "Confirm Goods Received",
-    "modalTitle": "New Purchase Order",
+    "modalTitle": "New PO (Purchase Order)",
     "supplier": "Supplier",
     "product": "Product",
     "orderedQty": "Ordered Qty",
@@ -1337,7 +1819,7 @@
     "subtitle": "Accurately distinguishes Revenue, COGS, Gross Profit, Cash Received, Receivables, and Expenses.",
     "recordIncome": "Record Income",
     "recordExpense": "Record Expense",
-    "tabPnl": "Profit & Loss Statement",
+    "tabPnl": "P&L Statement",
     "tabExpenses": "Expenses ({{count}})",
     "tabIncome": "Other Income ({{count}})",
     "incomeStatementTitle": "Income Statement (Accrual)",
@@ -2153,15 +2635,15 @@
     "tabSupport": "Tickets & Inquiries",
     "tabDiagnostics": "Live Diagnostics",
     "tabSettings": "Platform Settings",
-    "tabCredentials": "Super Admin Access",
-    "catSuperAdmin": "Platform Super Admin",
-    "catBizAdmin": "Business Admin",
+    "tabCredentials": "PSA Access",
+    "catSuperAdmin": "PSA",
+    "catBizAdmin": "Biz Admin",
     "catEmployee": "Employee",
     "catCustomer": "Customer",
     "selectLogoErr": "Select a PNG, JPG, JPEG, SVG, or WEBP logo file to upload.",
-    "loadingControlCenter": "Loading platform control center...",
-    "title": "Platform Super Admin Control Center",
-    "subtitle": "Register businesses, assign Business Admins, govern subscriptions, monitor platform activity, and manage platform settings.",
+    "loadingControlCenter": "Loading PSACC...",
+    "title": "PSACC",
+    "subtitle": "Platform Super Admin Control Center — Register businesses, assign Biz Admins, govern subscriptions, monitor activity, and configure platform settings.",
     "registerNewBusiness": "Register New Business",
     "dismiss": "Dismiss",
     "kpiRegisteredBiz": "Registered Businesses",
@@ -2211,8 +2693,8 @@
     "reactivate": "Reactivate",
     "activate": "Activate",
     "catAll": "All Accounts",
-    "catSuperAdmins": "Platform Super Admins",
-    "catBizAdmins": "Business Admins",
+    "catSuperAdmins": "PSAs (Super Admins)",
+    "catBizAdmins": "Biz Admins",
     "catEmployees": "Employees",
     "catCustomers": "Customers",
     "colUser": "User",
@@ -2339,15 +2821,15 @@
     "confirmArchiveBtn": "Confirm Retention Archive",
     "tabMonitoring": "Monitoring & QA",
     "monitoringHeading": "System Health, QA Verification & Backups",
-    "monitoringDesc": "Live diagnostics, security alerts, requirements verification register, and downloadable platform database snapshots.",
-    "runVerificationBtn": "Run QA Verification Suite",
-    "runningVerificationBtn": "Running Suite...",
-    "downloadBackupBtn": "Download DB Backup (JSON)",
+    "monitoringDesc": "Live diagnostics, security alerts, requirements verification register, and downloadable platform DB snapshots.",
+    "runVerificationBtn": "Run QA Suite",
+    "runningVerificationBtn": "Running QA...",
+    "downloadBackupBtn": "DB Backup (JSON)",
     "exportingBackupBtn": "Exporting...",
-    "backupDownloadedMsg": "Full platform database snapshot downloaded.",
-    "qaRunCompleted": "QA verification finished: {{passed}}/{{total}} checks passed (avg {{avg}}ms).",
-    "loadingMonitoring": "Loading system monitoring diagnostics...",
-    "healthDbEngine": "Database Engine",
+    "backupDownloadedMsg": "Full platform DB snapshot downloaded.",
+    "qaRunCompleted": "QA suite finished: {{passed}}/{{total}} checks passed (avg {{avg}}ms).",
+    "loadingMonitoring": "Loading system diagnostics...",
+    "healthDbEngine": "DB Engine",
     "healthSmtpStatus": "Email (SMTP)",
     "smtpConfigured": "Ready",
     "smtpMissing": "Not Configured",
@@ -2362,19 +2844,19 @@
     "colReqStatus": "Status",
     "colReqVerifiedAt": "Last Verified",
     "colReqEvidence": "Verification Evidence",
-    "recentRunsTitle": "Recent Verification Suite Runs",
-    "noRunsYet": "No verification runs recorded yet.",
+    "recentRunsTitle": "Recent QA Suite Runs",
+    "noRunsYet": "No QA runs recorded yet.",
     "checksPassedLabel": "checks passed",
     "monitoringEventsTitle": "Monitoring & Security Events",
     "noMonitoringEvents": "No monitoring events logged.",
     "resolvedLabel": "Resolved",
-    "devModeTitle": "Development Mode & Feature Staging (Super Admin Control)",
-    "devModeDesc": "Turn ON Development Mode to stage and test system features or configuration changes. Once verified, confirm everything works properly and turn Development Mode OFF back to live production.",
-    "devLastConfirmed": "Last verified production release: {{date}} by {{user}}",
-    "turnOnDevBtn": "Turn ON Development Mode",
+    "devModeTitle": "Dev Mode & Feature Staging (PSA)",
+    "devModeDesc": "Turn ON Dev Mode to stage and test system features or config changes. Once verified, confirm everything works properly and turn Dev Mode OFF back to live production.",
+    "devLastConfirmed": "Last verified release: {{date}} by {{user}}",
+    "turnOnDevBtn": "Turn ON Dev Mode",
     "turnOffDevBtn": "Turn OFF Dev Mode",
-    "confirmTurnOffDevBtn": "Verify & Confirm Release (Turn OFF Dev Mode)",
-    "devBannerMsgLabel": "Development Mode Staging Banner Message (Super Admin Only)",
+    "confirmTurnOffDevBtn": "Verify & Confirm (Turn OFF Dev Mode)",
+    "devBannerMsgLabel": "Dev Mode Banner Message (PSA Only)",
     "stagedFlagsTitle": "Staged Platform Feature Flags",
     "betaAnalyticsFlag": "Beta Analytics Preview",
     "releaseChecksTitle": "Latest System Release Verification Checks",

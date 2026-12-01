@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { formatMoney, getPaymentMethodLabel } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 export default function SuppliersPage() {
   const { t } = useTranslation();
@@ -21,16 +22,24 @@ export default function SuppliersPage() {
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadSuppliers = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const loadSuppliers = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
-      const { data } = await api.get('/suppliers');
+      const { data } = await api.get('/suppliers', signal ? { signal } : undefined);
       setSuppliers(data.suppliers || []);
+      setError('');
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [activeBusinessId]);
 
@@ -40,7 +49,9 @@ export default function SuppliersPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    loadSuppliers();
+    const controller = new AbortController();
+    loadSuppliers(controller.signal);
+    return () => controller.abort();
   }, [loadSuppliers]);
 
   const filteredSuppliers = useMemo(() => {
@@ -128,6 +139,14 @@ export default function SuppliersPage() {
         )}
       </div>
 
+      {loading && suppliers.length === 0 ? (
+        <DataSkeleton
+          variant="table"
+          rows={6}
+          cols={hasPermission('suppliers.manage') ? 6 : 5}
+          showFooter
+        />
+      ) : (
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -142,7 +161,13 @@ export default function SuppliersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {suppliersBox.visibleItems.map((s) => (
+              {suppliersBox.totalCount === 0 ? (
+                <tr>
+                  <td colSpan={hasPermission('suppliers.manage') ? 6 : 5} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                    {t('common.noResults')}
+                  </td>
+                </tr>
+              ) : suppliersBox.visibleItems.map((s) => (
               <tr key={s.id}>
                 <td className="py-3 px-4 font-semibold text-slate-900 dark:text-slate-100">{s.name}</td>
                 <td className="py-3 px-4 text-slate-700 dark:text-slate-300">{s.contact_person || '—'}</td>
@@ -183,6 +208,7 @@ export default function SuppliersPage() {
           onToggle={suppliersBox.toggleExpanded}
         />
       </div>
+      )}
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">

@@ -19,8 +19,9 @@ import UserAvatar from '../../components/UserAvatar.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { api } from '../../services/api.js';
 import { formatDate, formatDateTime, formatMoney } from '../../utils/format.js';
-import { useExpandableList } from '../../utils/listOrder.js';
+import { useExpandableList, useSortFeedback } from '../../utils/listOrder.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
+import DataSkeleton from '../../components/DataSkeleton.jsx';
 
 const EDUCATION_LEVELS = [
   'Primary',
@@ -134,8 +135,15 @@ export default function RecruitmentPage() {
   const detailNotesBox = useExpandableList(selectedDetail?.notes || [], { initialLimit: 5, sortNewest: true });
   const detailHistoryBox = useExpandableList(selectedDetail?.status_history || [], { initialLimit: 6, sortNewest: true });
 
-  const loadOverview = useCallback(async () => {
-    if (!activeBusinessId) return;
+  const sortKey = `${filters.vacancy_id}|${filters.status}|${filters.education_level}|${filters.has_work_experience}|${subTab}`;
+  const { isSorting } = useSortFeedback(sortKey);
+
+  const loadOverview = useCallback(async (signal) => {
+    if (!activeBusinessId) {
+      setLoading(false);
+      return;
+    }
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
     setLoading(true);
     setError('');
     try {
@@ -147,19 +155,27 @@ export default function RecruitmentPage() {
           education_level: filters.education_level || undefined,
           has_work_experience: filters.has_work_experience || undefined,
         },
+        signal: reqSignal,
       });
+      if (reqSignal?.aborted) return;
       setStats(data.stats || {});
       setVacancies(data.vacancies || []);
       setApplications(data.applications || []);
     } catch (err) {
-      setError(err.message);
+      if (!err?.isCanceled) {
+        setError(err.message);
+      }
     } finally {
-      setLoading(false);
+      if (!reqSignal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [activeBusinessId, filters]);
 
   useEffect(() => {
-    loadOverview();
+    const controller = new AbortController();
+    loadOverview(controller.signal);
+    return () => controller.abort();
   }, [loadOverview]);
 
   const openApplicationDetail = useCallback(async (appId) => {
@@ -415,7 +431,18 @@ export default function RecruitmentPage() {
         )}
       </div>
 
-      {error && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg">{error}</div>}
+      {error && (
+        <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => loadOverview()}
+            className="px-2.5 py-1 font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0"
+          >
+            {t('common.retry')}
+          </button>
+        </div>
+      )}
       {notice && <div className="p-3 text-xs text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-lg">{notice}</div>}
 
       {/* Summary Statistics */}
@@ -523,100 +550,111 @@ export default function RecruitmentPage() {
             </select>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">{t('recruitment.colRef')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('recruitment.colApplicant')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('recruitment.colVacancy')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('recruitment.colEducation')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('recruitment.colExperience')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('recruitment.colStatus')}</th>
-                    <th className="py-3 px-4 font-semibold">{t('recruitment.colSubmitted')}</th>
-                    <th className="py-3 px-4 font-semibold text-right">{t('recruitment.colAction')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {loading ? (
+          {loading || isSorting ? (
+            <DataSkeleton
+              variant="table"
+              mode={isSorting ? 'sorting' : 'fetching'}
+              rows={6}
+              cols={8}
+              showToolbar
+              showFooter
+            />
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                     <tr>
-                      <td colSpan={8} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">{t('recruitment.loadingApps')}</td>
+                      <th className="py-3 px-4 font-semibold">{t('recruitment.colRef')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('recruitment.colApplicant')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('recruitment.colVacancy')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('recruitment.colEducation')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('recruitment.colExperience')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('recruitment.colStatus')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('recruitment.colSubmitted')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('recruitment.colAction')}</th>
                     </tr>
-                  ) : applications.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
-                        {t('recruitment.emptyApps')}
-                      </td>
-                    </tr>
-                  ) : (
-                    applicationsBox.visibleItems.map((app) => (
-                      <tr key={app.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                          {app.reference_number || `#${app.id}`}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2.5">
-                            <UserAvatar src={app.profile_photo_url} name={app.full_name} size="sm" />
-                            <div>
-                              <div className="font-semibold text-slate-900 dark:text-white">{app.full_name}</div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">{app.email}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-slate-800 dark:text-slate-200">{app.vacancy_title}</td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{app.highest_education || t('recruitment.eduRecorded')}</td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
-                          {app.has_work_experience ? t('recruitment.expYears', { count: app.years_of_experience || 0 }) : t('recruitment.expNone')}
-                        </td>
-                        <td className="py-3 px-4">
-                          <StatusBadge status={app.status} />
-                          {app.next_interview_date && (
-                            <div className="text-[10px] text-sky-700 dark:text-sky-400 mt-1 tabular-nums">
-                              {app.next_interview_date} {app.next_interview_time}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
-                          {formatDateTime(app.submitted_at || app.created_at)}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openApplicationDetail(app.id)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            {t('recruitment.inspectBtn')}
-                          </button>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {applications.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
+                          {t('recruitment.emptyApps')}
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      applicationsBox.visibleItems.map((app) => (
+                        <tr key={app.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                            {app.reference_number || `#${app.id}`}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-2.5">
+                              <UserAvatar src={app.profile_photo_url} name={app.full_name} size="sm" />
+                              <div>
+                                <div className="font-semibold text-slate-900 dark:text-white">{app.full_name}</div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">{app.email}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-slate-800 dark:text-slate-200">{app.vacancy_title}</td>
+                          <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{app.highest_education || t('recruitment.eduRecorded')}</td>
+                          <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                            {app.has_work_experience ? t('recruitment.expYears', { count: app.years_of_experience || 0 }) : t('recruitment.expNone')}
+                          </td>
+                          <td className="py-3 px-4">
+                            <StatusBadge status={app.status} />
+                            {app.next_interview_date && (
+                              <div className="text-[10px] text-sky-700 dark:text-sky-400 mt-1 tabular-nums">
+                                {app.next_interview_date} {app.next_interview_time}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                            {formatDateTime(app.submitted_at || app.created_at)}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => openApplicationDetail(app.id)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              {t('recruitment.inspectBtn')}
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <ViewMoreFooter
+                totalCount={applicationsBox.totalCount}
+                visibleCount={applicationsBox.visibleCount}
+                initialLimit={6}
+                expanded={applicationsBox.expanded}
+                onToggle={applicationsBox.toggleExpanded}
+              />
             </div>
-            <ViewMoreFooter
-              totalCount={applicationsBox.totalCount}
-              visibleCount={applicationsBox.visibleCount}
-              initialLimit={6}
-              expanded={applicationsBox.expanded}
-              onToggle={applicationsBox.toggleExpanded}
-            />
-          </div>
+          )}
         </div>
       )}
 
       {/* TAB 2: VACANCIES */}
       {subTab === 'vacancies' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {vacancies.length === 0 ? (
-              <div className="md:col-span-2 bg-white dark:bg-slate-900 p-10 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
-                {t('recruitment.emptyVacancies')}
-              </div>
-            ) : (
-              vacanciesBox.visibleItems.map((v) => (
+          {loading && vacancies.length === 0 ? (
+            <DataSkeleton variant="cards" count={4} columns={2} />
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {vacancies.length === 0 ? (
+                  <div className="md:col-span-2 bg-white dark:bg-slate-900 p-10 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+                    {t('recruitment.emptyVacancies')}
+                  </div>
+                ) : (
+                  vacanciesBox.visibleItems.map((v) => (
                 <div key={v.id} className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4 text-xs">
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
@@ -679,15 +717,17 @@ export default function RecruitmentPage() {
                 </div>
               ))
             )}
-          </div>
-          <ViewMoreFooter
-            totalCount={vacanciesBox.totalCount}
-            visibleCount={vacanciesBox.visibleCount}
-            initialLimit={6}
-            expanded={vacanciesBox.expanded}
-            onToggle={vacanciesBox.toggleExpanded}
-            className="rounded-xl border border-slate-200 dark:border-slate-800"
-          />
+              </div>
+              <ViewMoreFooter
+                totalCount={vacanciesBox.totalCount}
+                visibleCount={vacanciesBox.visibleCount}
+                initialLimit={6}
+                expanded={vacanciesBox.expanded}
+                onToggle={vacanciesBox.toggleExpanded}
+                className="rounded-xl border border-slate-200 dark:border-slate-800"
+              />
+            </>
+          )}
         </div>
       )}
 
@@ -728,7 +768,9 @@ export default function RecruitmentPage() {
             </div>
 
             {loadingDetail ? (
-              <div className="p-10 text-center text-xs text-slate-500">{t('recruitment.loadingProfileDetail')}</div>
+              <div className="p-6">
+                <DataSkeleton variant="detail" />
+              </div>
             ) : selectedDetail && (
               <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
                 {modalError && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg">{modalError}</div>}

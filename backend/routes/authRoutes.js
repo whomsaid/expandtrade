@@ -175,7 +175,7 @@ function formatSafeUser(user, memberships = []) {
     whatsapp_available: Boolean(user.whatsapp_available),
     is_platform_admin: Boolean(user.is_platform_admin),
     preferred_language: ['en', 'rw', 'fr'].includes(user.preferred_language) ? user.preferred_language : 'en',
-    theme_preference: user.theme_preference || 'system',
+    theme_preference: user.theme_preference === 'dark' ? 'dark' : 'light',
     account_category: resolveAccountCategory(user, memberships),
     requires_password_change: Boolean(user.must_change_password),
     requires_profile_image: false,
@@ -1024,11 +1024,12 @@ router.post(
       );
       if (Number(recentFailed?.cnt || 0) >= 8) {
         recordMonitoringEvent({
-          eventType: 'security_alert',
           severity: 'warning',
-          source: 'auth:login',
-          title: `Brute-force lockout triggered for ${maskEmail(email)}`,
-          details: `Account exceeded 8 failed login attempts within 15 minutes from IP ${req.ip}.`,
+          category: 'security',
+          module: 'auth:login',
+          message: `Brute-force lockout triggered for ${maskEmail(email)} after 8+ failed login attempts from IP ${req.ip}.`,
+          meta: { ip: req.ip, email: maskEmail(email) },
+          notifySuperAdmins: true,
         }).catch(() => {});
         return res.status(429).json({
           error: 'Too many failed sign-in attempts for this account. Please wait 15 minutes or reset your password.',
@@ -1690,7 +1691,7 @@ router.put('/preferences', authenticate, async (req, res, next) => {
         }
       : currentPrefs;
 
-    const validTheme = theme_preference && ['light', 'dark', 'system'].includes(theme_preference) ? theme_preference : null;
+    const validTheme = theme_preference && ['light', 'dark'].includes(theme_preference) ? theme_preference : null;
     const validLanguage = preferred_language && ['en', 'rw', 'fr'].includes(preferred_language) ? preferred_language : null;
 
     await execute(
@@ -1788,8 +1789,8 @@ router.patch(
   [
     body('theme_preference')
       .trim()
-      .isIn(['light', 'dark', 'system'])
-      .withMessage('Theme preference must be light, dark, or system'),
+      .isIn(['light', 'dark'])
+      .withMessage('Theme preference must be light or dark'),
   ],
   validateRequest,
   async (req, res, next) => {

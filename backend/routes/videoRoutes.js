@@ -8,7 +8,7 @@ import { execute, query, queryOne } from '../config/db.js';
 import { env } from '../config/env.js';
 import { authenticate } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/errorHandler.js';
-import { loadMemberPermissions, requireBusiness, requirePermission } from '../middleware/tenant.js';
+import { loadMemberPermissions, requireBusinessOrPlatformAdmin, requirePermission } from '../middleware/tenant.js';
 import {
   adVideoUpload,
   cleanupMulterFiles,
@@ -35,6 +35,11 @@ function disableRequestTimeout(req, res, next) {
   req.setTimeout(0);
   res.setTimeout(0);
   next();
+}
+
+function buildBusinessScopeClause(alias, businessId) {
+  const col = alias ? `${alias}.business_id` : 'business_id';
+  return businessId ? { sql: `${col} = ?`, params: [businessId] } : { sql: `${col} IS NULL`, params: [] };
 }
 
 function formatVideoRow(row) {
@@ -131,12 +136,13 @@ function appendFileToWriteStream(srcPath, writeStream) {
 
 async function loadUploadSession(req, res, next) {
   try {
+    const scope = buildBusinessScopeClause('', req.businessId);
     const session = await queryOne(
-      'SELECT * FROM video_upload_sessions WHERE upload_id = ? AND business_id = ?',
-      [req.params.uploadId, req.businessId]
+      `SELECT * FROM video_upload_sessions WHERE upload_id = ? AND ${scope.sql}`,
+      [req.params.uploadId, ...scope.params]
     );
     if (!session) {
-      return res.status(404).json({ error: 'Video upload session not found for this business.' });
+      return res.status(404).json({ error: 'Video upload session not found for this workspace.' });
     }
     req.uploadSession = session;
     next();
@@ -193,20 +199,21 @@ async function finalizeChunkedVideoJob({ session, jobId, ipAddress }) {
     await updateBackgroundJob(jobId, { status: 'processing', progress: 85, stageLabel: 'saving' });
 
     let savedVideoId = null;
+    const sessionScope = buildBusinessScopeClause('', session.business_id);
     if (session.editing_video_id) {
       const existing = await queryOne(
-        'SELECT * FROM business_videos WHERE id = ? AND business_id = ?',
-        [session.editing_video_id, session.business_id]
+        `SELECT * FROM business_videos WHERE id = ? AND ${sessionScope.sql}`,
+        [session.editing_video_id, ...sessionScope.params]
       );
       if (!existing) {
-        throw new Error('Target advertisement video no longer exists for this business.');
+        throw new Error('Target advertisement video no longer exists for this workspace.');
       }
 
       const nextThumb = session.thumbnail_url || existing.thumbnail_url;
       await execute(
         `UPDATE business_videos
          SET title = ?, description = ?, product_id = ?, video_path = ?, video_mime_type = ?, file_size_bytes = ?, thumbnail_url = ?, updated_at = datetime('now')
-         WHERE id = ? AND business_id = ?`,
+         WHERE id = ? AND ${sessionScope.sql}`,
         [
           session.title,
           session.description || '',
@@ -216,7 +223,7 @@ async function finalizeChunkedVideoJob({ session, jobId, ipAddress }) {
           finalStat.size,
           nextThumb,
           existing.id,
-          session.business_id,
+          ...sessionScope.params,
         ]
       );
       savedVideoId = existing.id;
@@ -229,7 +236,7 @@ async function finalizeChunkedVideoJob({ session, jobId, ipAddress }) {
       }
 
       await logAudit({
-        businessId: session.business_id,
+        businessId: session.business_id || null,
         userId: session.user_id,
         action: 'ads.video_updated',
         entityType: 'business_video',
@@ -244,7 +251,7 @@ async function finalizeChunkedVideoJob({ session, jobId, ipAddress }) {
            (business_id, created_by_user_id, product_id, title, description, video_path, video_mime_type, file_size_bytes, thumbnail_url, is_published, published_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END)`,
         [
-          session.business_id,
+          session.business_id || null,
           session.user_id,
           session.product_id || null,
           session.title,
@@ -260,7 +267,7 @@ async function finalizeChunkedVideoJob({ session, jobId, ipAddress }) {
       savedVideoId = ins.insertId;
 
       await logAudit({
-        businessId: session.business_id,
+        businessId: session.business_id || null,
         userId: session.user_id,
         action: 'ads.video_created',
         entityType: 'business_video',
@@ -270,14 +277,15 @@ async function finalizeChunkedVideoJob({ session, jobId, ipAddress }) {
       });
     }
 
+    const savedScope = buildBusinessScopeClause('bv', session.business_id);
     const saved = await queryOne(
       `SELECT bv.*, p.name AS product_name, p.selling_price AS product_price,
               u.full_name AS author_name, u.avatar_url AS author_avatar
        FROM business_videos bv
        LEFT JOIN products p ON p.id = bv.product_id
        LEFT JOIN users u ON u.id = bv.created_by_user_id
-       WHERE bv.id = ? AND bv.business_id = ?`,
-      [savedVideoId, session.business_id]
+       WHERE bv.id = ? AND ${savedScope.sql}`,
+      [savedVideoId, ...savedScope.params]
     );
     if (!saved || !fs.existsSync(path.join(VIDEO_STORAGE_DIR, path.basename(saved.video_path)))) {
       throw new Error('Database and storage post-save verification failed.');
@@ -335,17 +343,18 @@ router.get('/public/videos', async (req, res, next) => {
     let sql = `
       SELECT bv.id, bv.business_id, bv.product_id, bv.title, bv.description,
              bv.video_mime_type, bv.file_size_bytes, bv.thumbnail_url, bv.is_published, bv.published_at, bv.created_at,
-             b.name AS business_name, b.slug AS business_slug, b.category AS business_category,
+             COALESCE(b.name, 'BizTrade Africa') AS business_name, b.slug AS business_slug, b.category AS business_category,
              b.logo_url AS business_logo, b.district AS business_district, b.country AS business_country,
-             b.currency_code,
+             COALESCE(b.currency_code, 'RWF') AS currency_code,
              p.name AS product_name, p.selling_price AS product_price
       FROM business_videos bv
-      JOIN businesses b ON b.id = bv.business_id
+      LEFT JOIN businesses b ON b.id = bv.business_id
       LEFT JOIN products p ON p.id = bv.product_id
       WHERE bv.is_published = 1
-        AND b.status = 'active'
-        AND b.is_public_listed = 1
-        AND b.deleted_at IS NULL
+        AND (
+          bv.business_id IS NULL
+          OR (b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL)
+        )
     `;
     const params = [];
 
@@ -358,7 +367,7 @@ router.get('/public/videos', async (req, res, next) => {
       params.push(category);
     }
     if (q) {
-      sql += ` AND (LOWER(bv.title) LIKE ? OR LOWER(COALESCE(bv.description, '')) LIKE ? OR LOWER(b.name) LIKE ? OR LOWER(COALESCE(p.name, '')) LIKE ?)`;
+      sql += ` AND (LOWER(bv.title) LIKE ? OR LOWER(COALESCE(bv.description, '')) LIKE ? OR LOWER(COALESCE(b.name, 'biztrade africa')) LIKE ? OR LOWER(COALESCE(p.name, '')) LIKE ?)`;
       params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
     }
 
@@ -375,11 +384,13 @@ router.get('/public/videos/:id/stream', async (req, res, next) => {
     const video = await queryOne(
       `SELECT bv.*
        FROM business_videos bv
-       JOIN businesses b ON b.id = bv.business_id
+       LEFT JOIN businesses b ON b.id = bv.business_id
        WHERE bv.id = ?
          AND bv.is_published = 1
-         AND b.status = 'active'
-         AND b.deleted_at IS NULL`,
+         AND (
+           bv.business_id IS NULL
+           OR (b.status = 'active' AND b.deleted_at IS NULL)
+         )`,
       [req.params.id]
     );
     if (!video) {
@@ -395,7 +406,7 @@ router.get('/public/videos/:id/stream', async (req, res, next) => {
 router.post(
   '/ads/videos/uploads/init',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ads.manage'),
   disableRequestTimeout,
   videoThumbUpload.single('thumbnail'),
@@ -429,6 +440,10 @@ router.post(
 
       let productId = null;
       if (req.body.product_id) {
+        if (!req.businessId) {
+          cleanupMulterFiles(req);
+          return res.status(400).json({ error: 'Standalone platform advertisements cannot be linked to a business product.' });
+        }
         const product = await queryOne('SELECT id FROM products WHERE id = ? AND business_id = ?', [
           Number(req.body.product_id),
           req.businessId,
@@ -442,13 +457,14 @@ router.post(
 
       let editingVideoId = null;
       if (req.body.editing_video_id) {
-        const existing = await queryOne('SELECT id FROM business_videos WHERE id = ? AND business_id = ?', [
+        const scope = buildBusinessScopeClause('', req.businessId);
+        const existing = await queryOne(`SELECT id FROM business_videos WHERE id = ? AND ${scope.sql}`, [
           Number(req.body.editing_video_id),
-          req.businessId,
+          ...scope.params,
         ]);
         if (!existing) {
           cleanupMulterFiles(req);
-          return res.status(404).json({ error: 'Target advertisement video not found for this business' });
+          return res.status(404).json({ error: 'Target advertisement video not found for this workspace' });
         }
         editingVideoId = existing.id;
       }
@@ -470,7 +486,7 @@ router.post(
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, 'uploading')`,
         [
           uploadId,
-          req.businessId,
+          req.businessId || null,
           req.user.id,
           editingVideoId,
           productId,
@@ -506,7 +522,7 @@ router.post(
 router.get(
   '/ads/videos/uploads/:uploadId',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ads.view'),
   loadUploadSession,
   async (req, res, next) => {
@@ -542,7 +558,7 @@ router.get(
 router.put(
   '/ads/videos/uploads/:uploadId/chunk/:chunkIndex',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ads.manage'),
   disableRequestTimeout,
   loadUploadSession,
@@ -552,7 +568,7 @@ router.put(
     if (!Number.isInteger(idx) || idx < 0 || idx >= session.total_chunks) {
       return res.status(400).json({ error: 'Invalid chunk index for this upload session.' });
     }
-    if (session.status !== 'uploading') {
+    if (!['uploading', 'failed'].includes(session.status)) {
       return res.status(409).json({ error: `Cannot upload chunk while session status is "${session.status}".` });
     }
     return next();
@@ -579,7 +595,7 @@ router.put(
       const { uploadedChunks, uploadedBytes } = scanSessionChunksOnDisk(session);
       await execute(
         `UPDATE video_upload_sessions
-         SET uploaded_chunks_json = ?, updated_at = datetime('now')
+         SET uploaded_chunks_json = ?, status = 'uploading', error_message = NULL, updated_at = datetime('now')
          WHERE upload_id = ?`,
         [JSON.stringify(uploadedChunks), session.upload_id]
       );
@@ -604,7 +620,7 @@ router.put(
 router.post(
   '/ads/videos/uploads/:uploadId/complete',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ads.manage'),
   loadUploadSession,
   async (req, res, next) => {
@@ -641,7 +657,7 @@ router.post(
       }
 
       const job = await createBackgroundJob({
-        businessId: req.businessId,
+        businessId: req.businessId || null,
         userId: req.user.id,
         jobType: 'video_finalize',
         stageLabel: 'processing',
@@ -677,7 +693,7 @@ router.post(
 router.delete(
   '/ads/videos/uploads/:uploadId',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ads.manage'),
   loadUploadSession,
   async (req, res, next) => {
@@ -709,18 +725,19 @@ router.delete(
   }
 );
 
-// ================= BUSINESS ADMIN TENANT-ISOLATED VIDEO MANAGEMENT =================
-router.get('/ads/videos', authenticate, requireBusiness, requirePermission('ads.view'), async (req, res, next) => {
+// ================= BUSINESS & PLATFORM ADMIN VIDEO MANAGEMENT =================
+router.get('/ads/videos', authenticate, requireBusinessOrPlatformAdmin, requirePermission('ads.view'), async (req, res, next) => {
   try {
+    const scope = buildBusinessScopeClause('bv', req.businessId);
     const rows = await query(
       `SELECT bv.*, p.name AS product_name, p.selling_price AS product_price,
               u.full_name AS author_name, u.avatar_url AS author_avatar
        FROM business_videos bv
        LEFT JOIN products p ON p.id = bv.product_id
        LEFT JOIN users u ON u.id = bv.created_by_user_id
-       WHERE bv.business_id = ?
+       WHERE ${scope.sql}
        ORDER BY bv.id DESC`,
-      [req.businessId]
+      scope.params
     );
     res.json({
       videos: rows.map((row) => ({
@@ -771,14 +788,15 @@ router.get('/ads/videos/:id/stream', async (req, res, next) => {
     const video = await queryOne(
       `SELECT bv.*
        FROM business_videos bv
-       JOIN businesses b ON b.id = bv.business_id
-       WHERE bv.id = ? AND b.status != 'deleted' AND b.deleted_at IS NULL`,
+       LEFT JOIN businesses b ON b.id = bv.business_id
+       WHERE bv.id = ?
+         AND (bv.business_id IS NULL OR (b.status != 'deleted' AND b.deleted_at IS NULL))`,
       [req.params.id]
     );
     if (!video) {
       return res.status(404).json({ error: 'Advertisement video not found' });
     }
-    if (!user.is_platform_admin && businessId && businessId !== video.business_id) {
+    if (!user.is_platform_admin && (!video.business_id || (businessId && businessId !== video.business_id))) {
       return res.status(403).json({ error: 'Tenant isolation violation' });
     }
 
@@ -811,7 +829,7 @@ router.get('/ads/videos/:id/stream', async (req, res, next) => {
 router.post(
   '/ads/videos',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ads.manage'),
   disableRequestTimeout,
   adVideoUpload.fields([
@@ -848,6 +866,10 @@ router.post(
 
       let productId = null;
       if (req.body.product_id) {
+        if (!req.businessId) {
+          cleanupMulterFiles(req);
+          return res.status(400).json({ error: 'Standalone platform advertisements cannot be linked to a business product.' });
+        }
         const product = await queryOne('SELECT id FROM products WHERE id = ? AND business_id = ?', [
           Number(req.body.product_id),
           req.businessId,
@@ -878,7 +900,7 @@ router.post(
            (business_id, created_by_user_id, product_id, title, description, video_path, video_mime_type, file_size_bytes, thumbnail_url, is_published, published_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 1 THEN datetime('now') ELSE NULL END)`,
         [
-          req.businessId,
+          req.businessId || null,
           req.user.id,
           productId,
           req.body.title.trim(),
@@ -893,7 +915,7 @@ router.post(
       );
 
       await logAudit({
-        businessId: req.businessId,
+        businessId: req.businessId || null,
         userId: req.user.id,
         action: 'ads.video_created',
         entityType: 'business_video',
@@ -929,7 +951,7 @@ router.post(
 router.put(
   '/ads/videos/:id',
   authenticate,
-  requireBusiness,
+  requireBusinessOrPlatformAdmin,
   requirePermission('ads.manage'),
   disableRequestTimeout,
   adVideoUpload.fields([
@@ -944,13 +966,14 @@ router.put(
   validateRequest,
   async (req, res, next) => {
     try {
-      const existing = await queryOne('SELECT * FROM business_videos WHERE id = ? AND business_id = ?', [
+      const scope = buildBusinessScopeClause('', req.businessId);
+      const existing = await queryOne(`SELECT * FROM business_videos WHERE id = ? AND ${scope.sql}`, [
         req.params.id,
-        req.businessId,
+        ...scope.params,
       ]);
       if (!existing) {
         cleanupMulterFiles(req);
-        return res.status(404).json({ error: 'Advertisement video not found for this business' });
+        return res.status(404).json({ error: 'Advertisement video not found for this workspace' });
       }
 
       const videoFile = req.files?.video?.[0] || null;
@@ -967,6 +990,10 @@ router.put(
 
       let productId = null;
       if (req.body.product_id) {
+        if (!req.businessId) {
+          cleanupMulterFiles(req);
+          return res.status(400).json({ error: 'Standalone platform advertisements cannot be linked to a business product.' });
+        }
         const product = await queryOne('SELECT id FROM products WHERE id = ? AND business_id = ?', [
           Number(req.body.product_id),
           req.businessId,
@@ -999,7 +1026,7 @@ router.put(
       await execute(
         `UPDATE business_videos
          SET title = ?, description = ?, product_id = ?, video_path = ?, video_mime_type = ?, file_size_bytes = ?, thumbnail_url = ?, updated_at = datetime('now')
-         WHERE id = ? AND business_id = ?`,
+         WHERE id = ? AND ${scope.sql}`,
         [
           req.body.title.trim(),
           (req.body.description || '').trim(),
@@ -1009,7 +1036,7 @@ router.put(
           nextSize,
           nextThumbnail,
           existing.id,
-          req.businessId,
+          ...scope.params,
         ]
       );
 
@@ -1021,7 +1048,7 @@ router.put(
       }
 
       await logAudit({
-        businessId: req.businessId,
+        businessId: req.businessId || null,
         userId: req.user.id,
         action: 'ads.video_updated',
         entityType: 'business_video',
@@ -1054,14 +1081,15 @@ router.put(
   }
 );
 
-router.patch('/ads/videos/:id/publish', authenticate, requireBusiness, requirePermission('ads.manage'), async (req, res, next) => {
+router.patch('/ads/videos/:id/publish', authenticate, requireBusinessOrPlatformAdmin, requirePermission('ads.manage'), async (req, res, next) => {
   try {
-    const existing = await queryOne('SELECT * FROM business_videos WHERE id = ? AND business_id = ?', [
+    const scope = buildBusinessScopeClause('', req.businessId);
+    const existing = await queryOne(`SELECT * FROM business_videos WHERE id = ? AND ${scope.sql}`, [
       req.params.id,
-      req.businessId,
+      ...scope.params,
     ]);
     if (!existing) {
-      return res.status(404).json({ error: 'Advertisement video not found for this business' });
+      return res.status(404).json({ error: 'Advertisement video not found for this workspace' });
     }
 
     const storedPath = path.resolve(VIDEO_STORAGE_DIR, path.basename(existing.video_path || ''));
@@ -1078,12 +1106,12 @@ router.patch('/ads/videos/:id/publish', authenticate, requireBusiness, requirePe
        SET is_published = ?,
            published_at = CASE WHEN ? = 1 THEN COALESCE(published_at, datetime('now')) ELSE published_at END,
            updated_at = datetime('now')
-       WHERE id = ? AND business_id = ?`,
-      [nextPublished, nextPublished, existing.id, req.businessId]
+       WHERE id = ? AND ${scope.sql}`,
+      [nextPublished, nextPublished, existing.id, ...scope.params]
     );
 
     await logAudit({
-      businessId: req.businessId,
+      businessId: req.businessId || null,
       userId: req.user.id,
       action: nextPublished ? 'ads.video_published' : 'ads.video_unpublished',
       entityType: 'business_video',
@@ -1113,17 +1141,18 @@ router.patch('/ads/videos/:id/publish', authenticate, requireBusiness, requirePe
   }
 });
 
-router.delete('/ads/videos/:id', authenticate, requireBusiness, requirePermission('ads.manage'), async (req, res, next) => {
+router.delete('/ads/videos/:id', authenticate, requireBusinessOrPlatformAdmin, requirePermission('ads.manage'), async (req, res, next) => {
   try {
-    const existing = await queryOne('SELECT * FROM business_videos WHERE id = ? AND business_id = ?', [
+    const scope = buildBusinessScopeClause('', req.businessId);
+    const existing = await queryOne(`SELECT * FROM business_videos WHERE id = ? AND ${scope.sql}`, [
       req.params.id,
-      req.businessId,
+      ...scope.params,
     ]);
     if (!existing) {
-      return res.status(404).json({ error: 'Advertisement video not found for this business' });
+      return res.status(404).json({ error: 'Advertisement video not found for this workspace' });
     }
 
-    await execute('DELETE FROM business_videos WHERE id = ? AND business_id = ?', [existing.id, req.businessId]);
+    await execute(`DELETE FROM business_videos WHERE id = ? AND ${scope.sql}`, [existing.id, ...scope.params]);
 
     if (existing.video_path) {
       removeUploadedFile(path.join(VIDEO_STORAGE_DIR, path.basename(existing.video_path)));
@@ -1133,7 +1162,7 @@ router.delete('/ads/videos/:id', authenticate, requireBusiness, requirePermissio
     }
 
     await logAudit({
-      businessId: req.businessId,
+      businessId: req.businessId || null,
       userId: req.user.id,
       action: 'ads.video_deleted',
       entityType: 'business_video',
