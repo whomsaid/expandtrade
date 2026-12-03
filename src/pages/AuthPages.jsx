@@ -36,7 +36,7 @@ function getLandingRoute(user, memberships, redirectPath = '') {
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTarget = sanitizeRedirect(searchParams.get('redirect'));
@@ -62,6 +62,23 @@ export function LoginPage() {
         setPendingVerif(err.data);
       } else if (err.code === 'EMAIL_NOT_VERIFIED') {
         setUnverifiedEmail(email.trim().toLowerCase());
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setPendingVerif(null);
+    setUnverifiedEmail('');
+    setSubmitting(true);
+    try {
+      const data = await loginWithGoogle();
+      navigate(getLandingRoute(data.user, data.memberships, redirectTarget), { replace: true });
+    } catch (err) {
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        setError(err?.message || 'Unable to sign in with Google right now.');
       }
     } finally {
       setSubmitting(false);
@@ -146,12 +163,35 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn-auth-login-live w-full py-2.5 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60 inline-flex items-center justify-center gap-2 transition-colors"
+              className="btn-auth-login-live w-full min-h-[44px] py-2.5 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60 inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
             >
               <LogIn className="w-4 h-4 auth-btn-icon shrink-0" aria-hidden="true" />
               <span>{submitting ? t('auth.signingIn') : t('auth.signIn')}</span>
             </button>
           </form>
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+            <span className="shrink mx-3 text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              {t('common.or', { defaultValue: 'or' })}
+            </span>
+            <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+          </div>
+
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleGoogleSignIn}
+            className="w-full min-h-[44px] py-2.5 px-4 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/80 disabled:opacity-60 inline-flex items-center justify-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+          >
+            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+            <span>{t('auth.continueWithGoogle', { defaultValue: 'Continue with Google' })}</span>
+          </button>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 text-center text-xs text-slate-600 dark:text-slate-400">
             <p>
@@ -183,7 +223,7 @@ function formatCountdownClock(totalSeconds) {
 
 export function RegisterPage() {
   const { t } = useTranslation();
-  const { completeSession, language } = useAuth();
+  const { completeSession, loginWithGoogle, language } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -458,11 +498,47 @@ export function RegisterPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-2.5 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60"
+                  className="w-full min-h-[44px] py-2.5 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
                 >
                   {submitting ? t('auth.savingDetails') : t('auth.continueVerification')}
                 </button>
               </form>
+
+              <div className="relative flex items-center py-0.5">
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+                <span className="shrink mx-3 text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {t('common.or', { defaultValue: 'or' })}
+                </span>
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+              </div>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={async () => {
+                  setError('');
+                  setSubmitting(true);
+                  try {
+                    const data = await loginWithGoogle();
+                    navigate(getLandingRoute(data.user, data.memberships, redirectTarget), { replace: true });
+                  } catch (err) {
+                    if (err?.code !== 'auth/popup-closed-by-user') {
+                      setError(err?.message || 'Unable to sign up with Google right now.');
+                    }
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+                className="w-full min-h-[44px] py-2.5 px-4 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/80 disabled:opacity-60 inline-flex items-center justify-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+                  <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                </svg>
+                <span>{t('auth.continueWithGoogle', { defaultValue: 'Continue with Google' })}</span>
+              </button>
 
               <p className="text-xs text-slate-600 dark:text-slate-400 text-center">
                 {t('auth.alreadyRegistered')}{' '}

@@ -7,6 +7,8 @@ import PublicFooter from '../components/PublicFooter.jsx';
 import PageBreadcrumb from '../components/PageBreadcrumb.jsx';
 import TermsSectionNav from '../components/terms/TermsSectionNav.jsx';
 import TermsSectionCard from '../components/terms/TermsSectionCard.jsx';
+import ViewMoreFooter from '../components/ViewMoreFooter.jsx';
+import { useExpandableList } from '../utils/listOrder.js';
 import { usePlatformConfig } from '../context/PlatformConfigContext.jsx';
 
 export default function TermsOfServicePage() {
@@ -75,18 +77,36 @@ export default function TermsOfServicePage() {
     });
   }, [sections, query]);
 
+  const termsBox = useExpandableList(filteredSections, { initialLimit: 5, sortNewest: false });
+
+  useEffect(() => {
+    const hash = (location.hash || '').replace(/^#/, '');
+    if (!hash || sections.length === 0) return;
+    const matchIdx = sections.findIndex((s) => s.id === hash);
+    if (matchIdx >= 5) {
+      termsBox.setExpanded(true);
+    }
+  }, [location.hash, sections, termsBox.setExpanded]);
+
   const displayedSections = useMemo(() => {
     if (viewMode === 'single') {
       const target =
         filteredSections.find((s) => s.id === activeId) || filteredSections[0];
       return target ? [target] : [];
     }
-    return filteredSections;
-  }, [filteredSections, viewMode, activeId]);
+    if (query.trim()) {
+      return filteredSections;
+    }
+    return termsBox.visibleItems;
+  }, [filteredSections, viewMode, activeId, query, termsBox.visibleItems]);
 
   const handleSelectSection = useCallback(
     (sectionId) => {
       setActiveId(sectionId);
+      const targetIndex = sections.findIndex((s) => s.id === sectionId);
+      if (targetIndex >= 5) {
+        termsBox.setExpanded(true);
+      }
       setExpandedIds((prev) => {
         const next = new Set(prev);
         next.add(sectionId);
@@ -97,12 +117,14 @@ export default function TermsOfServicePage() {
       }
       if (viewMode === 'all') {
         requestAnimationFrame(() => {
-          const el = document.getElementById(sectionId);
-          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          requestAnimationFrame(() => {
+            const el = document.getElementById(sectionId);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
         });
       }
     },
-    [viewMode],
+    [viewMode, sections, termsBox.setExpanded],
   );
 
   const handleToggleSection = useCallback((sectionId) => {
@@ -120,8 +142,9 @@ export default function TermsOfServicePage() {
 
   const handleExpandAll = useCallback(() => {
     setViewMode('all');
+    termsBox.setExpanded(true);
     setExpandedIds(new Set(sections.map((s) => s.id)));
-  }, [sections]);
+  }, [sections, termsBox.setExpanded]);
 
   const handleCollapseAll = useCallback(() => {
     setViewMode('all');
@@ -310,24 +333,36 @@ export default function TermsOfServicePage() {
                 </button>
               </div>
             ) : (
-              displayedSections.map((section) => {
-                const originalIndex = sections.findIndex((s) => s.id === section.id);
-                const isExpanded =
-                  viewMode === 'single' ? true : expandedIds.has(section.id);
-                return (
-                  <TermsSectionCard
-                    key={section.id}
-                    section={section}
-                    index={originalIndex >= 0 ? originalIndex : 0}
-                    isExpanded={isExpanded}
-                    isActive={activeId === section.id}
-                    collapsible={viewMode !== 'single'}
-                    copiedId={copiedId}
-                    onToggle={handleToggleSection}
-                    onCopyLink={handleCopyLink}
+              <>
+                {displayedSections.map((section) => {
+                  const originalIndex = sections.findIndex((s) => s.id === section.id);
+                  const isExpanded =
+                    viewMode === 'single' ? true : expandedIds.has(section.id);
+                  return (
+                    <TermsSectionCard
+                      key={section.id}
+                      section={section}
+                      index={originalIndex >= 0 ? originalIndex : 0}
+                      isExpanded={isExpanded}
+                      isActive={activeId === section.id}
+                      collapsible={viewMode !== 'single'}
+                      copiedId={copiedId}
+                      onToggle={handleToggleSection}
+                      onCopyLink={handleCopyLink}
+                    />
+                  );
+                })}
+                {viewMode === 'all' && !query.trim() && (
+                  <ViewMoreFooter
+                    totalCount={termsBox.totalCount}
+                    visibleCount={termsBox.visibleCount}
+                    initialLimit={5}
+                    expanded={termsBox.expanded}
+                    onToggle={termsBox.toggleExpanded}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800"
                   />
-                );
-              })
+                )}
+              </>
             )}
 
             {viewMode === 'single' && displayedSections.length > 0 && (

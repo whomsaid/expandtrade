@@ -66,7 +66,7 @@
     "requestFailed": "Request failed",
     "serverErrorFriendly": "Something went wrong while processing your request. Please try again in a moment.",
     "viewMoreCount": "View more ({{count}})",
-    "showLess": "Show less",
+    "showLess": "View less",
     "showingOf": "Showing {{shown}} of {{total}}",
     "fetchingData": "Loading records...",
     "sortingData": "Sorting records...",
@@ -611,6 +611,47 @@
       "Restaurants & Cafés",
       "Service Businesses",
       "Small and Medium Enterprises (SMEs)"
+    ],
+    "proofStats": [
+      { "value": "17+", "label": "Integrated ERP & POS Modules" },
+      { "value": "4", "label": "Connected Role Portals" },
+      { "value": "3", "label": "Supported Languages (EN / FR / RW)" },
+      { "value": "100%", "label": "Multi-Branch Tenant Isolation" }
+    ],
+    "exploreDirectory": "Explore Directory",
+    "croEyebrow": "Ready for Structured Growth?",
+    "croBannerTitle": "Move from scattered spreadsheets to one unified workspace.",
+    "croBannerDesc": "Launch customer storefronts, connect branch POS counters, automate payroll and finance logs, and scale operations with full role-based accountability.",
+    "croPrimaryBtn": "Request Business Onboarding",
+    "croSecondaryBtn": "Compare Plans",
+    "faqEyebrow": "Frequently Asked Questions",
+    "faqTitle": "Everything you need to know about BizTrade Africa",
+    "faqDesc": "Clear answers on multi-branch POS setup, security encryption, language support, and customer storefronts.",
+    "faqItems": [
+      {
+        "question": "What is BizTrade Africa and who is it built for?",
+        "answer": "BizTrade Africa is an all-in-one multi-tenant business ERP, POS, inventory, finance, payroll, HR recruitment, and public commerce platform built for African retail shops, pharmacies, wholesalers, hardware stores, restaurants, and service enterprises."
+      },
+      {
+        "question": "How do multi-branch inventory and stock transfers work?",
+        "answer": "Each business operates separate store or warehouse branches under one unified workspace. Staff record POS sales, purchases, and inter-branch stock transfers with real-time quantity updates and low-stock alerts."
+      },
+      {
+        "question": "How does BizTrade Africa protect business and customer data?",
+        "answer": "All traffic is protected with HTTPS encryption and strict transport security headers. Every business workspace is tenant-isolated with role-based permissions, hashed passwords, Google sign-in support, and auditable activity logs."
+      },
+      {
+        "question": "Which languages and currencies are supported?",
+        "answer": "The interface switches instantaneously between English, French, and Kinyarwanda with light and dark theme support. Businesses configure default currencies such as RWF, USD, KES, or EUR alongside branch tax rates."
+      },
+      {
+        "question": "How do customers discover businesses and track orders?",
+        "answer": "Approved businesses publish verified product catalogs, promotional video showcases, and open job vacancies in the public directory. Customers can browse stores, place orders online, and follow delivery progress live via Track Order."
+      },
+      {
+        "question": "How can a business get onboarded and choose a subscription plan?",
+        "answer": "Send an inquiry through the onboarding form or register a free customer account to explore storefronts. Compare monthly and annual subscription tiers on the Pricing page with transparent employee, branch, SKU, and AI quotas."
+      }
     ],
     "contactEyebrow": "Contact & Onboarding",
     "contactTitle": "Connect with the BizTrade Africa team",

@@ -346,18 +346,50 @@ function buildDefaultJsonLd(matched, origin, canonicalUrl) {
       mainEntity: [
         {
           '@type': 'Question',
-          name: 'What is BizTrade Africa?',
+          name: 'What is BizTrade Africa and who is it built for?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'BizTrade Africa (BizTrade) is an all-in-one business ERP, POS, inventory, payroll, finance, and public marketplace platform built for African enterprises.',
+            text: 'BizTrade Africa is an all-in-one multi-tenant business ERP, POS, inventory, finance, payroll, HR recruitment, and public commerce platform built for African retail shops, pharmacies, wholesalers, hardware stores, restaurants, and service enterprises.',
           },
         },
         {
           '@type': 'Question',
-          name: 'What modules are included in BizTrade Africa?',
+          name: 'How do multi-branch inventory and stock transfers work?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'BizTrade includes Point of Sale, multi-branch inventory and stock transfers, products, orders, supplier purchases, finance, payroll, HR recruitment, CRM, reports, and an AI business advisor.',
+            text: 'Each business operates separate store or warehouse branches under one unified workspace. Staff record POS sales, purchases, and inter-branch stock transfers with real-time quantity updates and low-stock alerts.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'How does BizTrade Africa protect business and customer data?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'All traffic is protected with HTTPS encryption and strict transport security headers. Every business workspace is tenant-isolated with role-based permissions, hashed passwords, Google sign-in support, and auditable activity logs.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'Which languages and currencies are supported?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'The interface switches instantaneously between English, French, and Kinyarwanda with light and dark theme support. Businesses configure default currencies such as RWF, USD, KES, or EUR alongside branch tax rates.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'How do customers discover businesses and track orders?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Approved businesses publish verified product catalogs, promotional video showcases, and open job vacancies in the public directory. Customers can browse stores, place orders online, and follow delivery progress live via Track Order.',
+          },
+        },
+        {
+          '@type': 'Question',
+          name: 'How can a business get onboarded and choose a subscription plan?',
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: 'Send an inquiry through the onboarding form or register a free customer account to explore storefronts. Compare monthly and annual subscription tiers on the Pricing page with transparent employee, branch, SKU, and AI quotas.',
           },
         },
       ],

@@ -28,12 +28,16 @@ export default defineConfig(() => {
     },
     build: {
       target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+      minify: 'esbuild',
+      cssMinify: true,
       cssCodeSplit: true,
+      assetsInlineLimit: 4096,
       rollupOptions: {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return;
             if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) return 'vendor-react';
+            if (id.includes('firebase')) return 'vendor-firebase';
             if (id.includes('i18next')) return 'vendor-i18n';
             if (id.includes('axios')) return 'vendor-http';
             if (id.includes('recharts')) return 'vendor-charts';

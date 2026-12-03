@@ -612,6 +612,47 @@
       "Ibigo Bitanga Serivisi",
       "Ibigo Bito n’Ibiciriritse (SMEs)"
     ],
+    "proofStats": [
+      { "value": "17+", "label": "Ibice bya ERP na POS bihuriweho" },
+      { "value": "4", "label": "Imiryango ihuje imirimo yose" },
+      { "value": "3", "label": "Indimi zikoreshwa (EN / FR / RW)" },
+      { "value": "100%", "label": "Umutekano w’ibigo bitandukanye" }
+    ],
+    "exploreDirectory": "Shakisha Ibigo",
+    "croEyebrow": "Witeguye Kwagura Ubucuruzi?",
+    "croBannerTitle": "Va ku makayi n’impapuro ujye mu rubuga rumwe rutunganyije.",
+    "croBannerDesc": "Fungura urubuga rw’abakiriya, huza POS z’amashami yose, gukoresha imishahara n’imari mu buryo busobanutse, kandi ucunge abakozi neza.",
+    "croPrimaryBtn": "Saba Kwandikisha Ikigo",
+    "croSecondaryBtn": "Gereranya Ibiciro",
+    "faqEyebrow": "Ibibazo Bikunze Kubazwa",
+    "faqTitle": "Ibyo ukeneye kumenya kuri BizTrade Africa",
+    "faqDesc": "Ibisubizo bisobanutse ku mikorere ya POS mu mashami menshi, umutekano w’amakuru, indimi, n’uburyo abakiriya batumiza.",
+    "faqItems": [
+      {
+        "question": "BizTrade Africa ni iki kandi yubakiwe ba nde?",
+        "answer": "BizTrade Africa ni urubuga rwuzuye rwo gucunga ibigo (POS, ububiko, imari, imishahara, gutanga akazi, n’isoko rusange) rwubakiwe amaduka, farumasi, abaranguza, resitora, n’ibigo bitanga serivisi muri Afurika."
+      },
+      {
+        "question": "Ububiko no kwimura ibicuruzwa mu mashami menshi bikora bite?",
+        "answer": "Buri kigo gicunga amashami yacyo mu mwanya umwe uhuriweho. Abakozi bandika ibyaguzwe, ibyagurishijwe kuri POS, n’ibicuruzwa byimurwa mu mashami, imibare igahita yivugurura hamwe n’integuza iyo bishira."
+      },
+      {
+        "question": "BizTrade Africa irinda ite amakuru y’ikigo n’ay’abakiriya?",
+        "answer": "Amakuru yose arindwa na HTTPS encryption n’amategeko y’umutekano akomeye. Buri kigo kigira ububiko bwihariye, uburenganzira bushingiye ku nshingano, ijambobanga ririnzwe, na raporo z’ibyakozwe."
+      },
+      {
+        "question": "Ni izihe ndimi n’amafaranga byemewe ku rubuga?",
+        "answer": "Urubuga ruhita ruhinduka hagati y’Icyongereza, Igifaransa, n’Ikinyarwanda kandi rufite uburyo bw’umucyo n’umwijima. Ibigo bihitamo ifaranga bikoresha nka RWF, USD, KES cyangwa EUR hamwe n’imisoro."
+      },
+      {
+        "question": "Abakiriya babona bate ibigo bakanakurikirana komande zabo?",
+        "answer": "Ibigo byemejwe bitangaza ibicuruzwa byabyo, amavidewo yamamaza, n’imyanya y’akazi ku rutonde rusange. Abakiriya batumiza kuri interineti bagakurikirana komande zabo kuri Gukurikirana Komande."
+      },
+      {
+        "question": "Ikigo cyandikishwa gite kandi gihitamo gite ifatabuguzi?",
+        "answer": "Ohereza ubusabe ukoresheje ifishi yo kwandikisha ikigo cyangwa ufungure konti y’umukiriya ku buntu. Gereranya ibiciro bya buri kwezi na buri mwaka ku rupapuro rw’Ibiciro."
+      }
+    ],
     "contactEyebrow": "Twandikire & Kwandikisha Ikigo",
     "contactTitle": "Vugana n’ikipe ya BizTrade Africa",
     "contactDesc": "Twandikire usaba kwandikisha ikigo gishya, gusobanukirwa urubuga, cyangwa kubaza ikibazo icyo ari cyo cyose.",

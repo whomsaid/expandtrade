@@ -5,19 +5,19 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { Server as SocketIOServer } from 'socket.io';
 import { env } from './backend/config/env.js';
-import { initDatabase, queryOne } from './backend/config/db.js';
-import { ensureSuperAdmin, removeLegacySeedAccounts, seedCoreRbacAndPlans } from './backend/config/rbac.js';
+import { closeDatabase, getDialect, initDatabase, queryOne } from './backend/config/db.js';
+import { ensureSeededOnce } from './backend/config/rbac.js';
 import { createBackendApp } from './backend/app.js';
 import { setSocketIo } from './backend/services/auditService.js';
-import { startPayrollScheduler } from './backend/services/payrollScheduler.js';
+import { startPayrollScheduler, stopPayrollScheduler } from './backend/services/payrollScheduler.js';
 import { startMonitoringScheduler } from './backend/services/monitoringService.js';
 import { injectServerSideSeo } from './backend/services/seoService.js';
 
 async function startServer() {
   await initDatabase();
-  await seedCoreRbacAndPlans();
-  await removeLegacySeedAccounts();
-  await ensureSuperAdmin();
+  if (getDialect() !== 'postgres') {
+    await ensureSeededOnce();
+  }
 
   const app = createBackendApp();
   const httpServer = http.createServer(app);
@@ -115,10 +115,12 @@ async function startServer() {
     app.use(
       express.static(distPath, {
         index: false,
-        maxAge: '1h',
+        maxAge: '1d',
         setHeaders(res, filePath) {
           if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-cache');
+            res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+          } else if (/\.(webp|jpg|jpeg|png|svg|woff2|ico)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
           }
         },
       })
@@ -133,6 +135,14 @@ async function startServer() {
   httpServer.listen(env.port, '0.0.0.0', () => {
     console.log(`[BizTrade Africa] Server running at http://localhost:${env.port}`);
   });
+
+  const shutdown = async () => {
+    stopPayrollScheduler();
+    await closeDatabase();
+    httpServer.close(() => process.exit(0));
+  };
+  process.once('SIGTERM', () => void shutdown());
+  process.once('SIGINT', () => void shutdown());
 }
 
 startServer().catch((err) => {

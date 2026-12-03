@@ -5,7 +5,9 @@ import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
 import { body } from 'express-validator';
 import { env } from '../config/env.js';
-import { execute, query, queryOne, transaction } from '../config/db.js';
+import { execute, getDialect, query, queryOne, transaction } from '../config/db.js';
+import { adminAuth } from '../../src/lib/firebase-admin.ts';
+import { getOrCreateFirebaseUser } from '../../src/db/users.ts';
 import {
   authenticate,
   invalidateUserAuthCache,
@@ -1086,6 +1088,83 @@ router.post(
     }
   }
 );
+
+router.post('/firebase-google', async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!idToken) {
+      return res.status(401).json({ error: 'Firebase Google ID token is required' });
+    }
+
+    const decoded = await adminAuth.verifyIdToken(idToken);
+    const uid = String(decoded.uid || '').trim();
+    const email = String(decoded.email || '').trim().toLowerCase();
+    if (!uid || !email) {
+      return res.status(400).json({ error: 'Google account did not return a verified email address' });
+    }
+
+    const fullName = String(decoded.name || email.split('@')[0] || 'BizTrade User').trim();
+    const avatarUrl = decoded.picture ? String(decoded.picture) : null;
+
+    let user = null;
+    if (getDialect() === 'postgres') {
+      const synced = await getOrCreateFirebaseUser({ uid, email, fullName, avatarUrl });
+      if (synced?.id) {
+        user = await queryOne('SELECT * FROM users WHERE id = ?', [synced.id]);
+      }
+    }
+
+    if (!user) {
+      user = await queryOne('SELECT * FROM users WHERE email = ?', [email]);
+      if (!user) {
+        const resInsert = await execute(
+          `INSERT INTO users (full_name, email, phone, password_hash, avatar_url, is_email_verified, is_active, is_platform_admin)
+           VALUES (?, ?, '+250000000000', '!firebase-oauth-managed!', ?, 1, 1, 0)`,
+          [fullName, email, avatarUrl]
+        );
+        user = await queryOne('SELECT * FROM users WHERE id = ?', [resInsert.insertId]);
+      }
+    }
+
+    if (!user) {
+      return res.status(500).json({ error: 'Failed to provision user account' });
+    }
+    if (!user.is_active) {
+      return res.status(403).json({ error: 'Your account has been deactivated. Contact support for help.' });
+    }
+
+    const memberships = await getUserMemberships(user.id, Boolean(user.is_platform_admin));
+    const { token, jti } = signAccessToken(user);
+
+    await Promise.all([
+      execute(
+        'INSERT INTO login_attempts (email, ip_address, was_successful, user_agent) VALUES (?, ?, 1, ?)',
+        [email, req.ip || 'unknown', String(req.headers['user-agent'] || '').slice(0, 250)]
+      ),
+      execute(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`, [user.id]),
+      recordUserSession(user.id, jti, req),
+      logAudit({
+        userId: user.id,
+        action: 'user.login_google',
+        entityType: 'user',
+        entityId: user.id,
+        ipAddress: req.ip,
+      }),
+    ]);
+
+    return res.json({
+      token,
+      user: formatSafeUser(user, memberships),
+      memberships,
+    });
+  } catch (err) {
+    if (err?.code && String(err.code).startsWith('auth/')) {
+      return res.status(401).json({ error: 'Invalid or expired Google Sign-In session. Please try again.' });
+    }
+    return next(err);
+  }
+});
 
 router.post('/logout', authenticate, async (req, res, next) => {
   try {

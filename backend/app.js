@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import { env } from './config/env.js';
 import { getDialect, query, queryOne } from './config/db.js';
+import { ensureSeededOnce } from './config/rbac.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { httpCompressionMiddleware } from './middleware/compression.js';
 import { getCached, setCached } from './services/cacheService.js';
@@ -38,6 +39,18 @@ export function createBackendApp() {
   const app = express();
 
   app.set('trust proxy', 1);
+
+  if (env.nodeEnv === 'production') {
+    app.use((req, res, next) => {
+      const proto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim();
+      const host = String(req.get('host') || '');
+      if (proto === 'http' && !host.startsWith('localhost') && !host.startsWith('127.0.0.1')) {
+        return res.redirect(301, `https://${host}${req.originalUrl}`);
+      }
+      return next();
+    });
+  }
+
   app.use(httpCompressionMiddleware);
   app.use(
     helmet({
@@ -46,6 +59,11 @@ export function createBackendApp() {
       crossOriginOpenerPolicy: false,
       crossOriginResourcePolicy: false,
       frameguard: false,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      strictTransportSecurity:
+        env.nodeEnv === 'production'
+          ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+          : false,
     })
   );
 
@@ -224,6 +242,9 @@ export function createBackendApp() {
       res.setHeader('Pragma', 'no-cache');
     }
     try {
+      if (getDialect() === 'postgres' && req.path !== '/health') {
+        await ensureSeededOnce();
+      }
       const flags = await getRuntimeSystemFlags();
       res.setHeader('X-Platform-Mode', flags.development_mode === '1' ? 'development' : 'production');
 
@@ -232,6 +253,7 @@ export function createBackendApp() {
           req.path === '/health' ||
           req.path === '/public/platform-config' ||
           req.path === '/auth/login' ||
+          req.path === '/auth/firebase-google' ||
           req.path === '/auth/me' ||
           req.path === '/auth/logout' ||
           req.path.startsWith('/admin');

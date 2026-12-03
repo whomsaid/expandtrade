@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { signInWithPopup, signOut } from 'firebase/auth';
 import { io } from 'socket.io-client';
 import i18n, { normalizeLanguage } from '../i18n.js';
+import { auth, googleAuthProvider } from '../lib/firebase.ts';
 import {
   api,
   clearApiWorkspaceContext,
@@ -332,6 +334,18 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const loginWithGoogle = async () => {
+    const cred = await signInWithPopup(auth, googleAuthProvider);
+    const idToken = await cred.user.getIdToken();
+    const { data } = await api.post(
+      '/auth/firebase-google',
+      {},
+      { headers: { Authorization: `Bearer ${idToken}` } }
+    );
+    await completeSession(data.token, data.user, data.memberships || []);
+    return data;
+  };
+
   const completeSession = async (newToken, newUser, newMemberships = []) => {
     localStorage.setItem('biztrade_token', newToken);
     setApiWorkspaceContext({ token: newToken });
@@ -387,6 +401,8 @@ export function AuthProvider({ children }) {
     setActiveBranchId(null);
     setWorkspace(null);
     setNotifications([]);
+
+    signOut(auth).catch(() => {});
 
     if (!activeToken) return Promise.resolve();
 
@@ -481,6 +497,7 @@ export function AuthProvider({ children }) {
         socketConnected,
         loading,
         login,
+        loginWithGoogle,
         logout,
         completeSession,
         refreshMe,

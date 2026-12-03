@@ -358,3 +358,19 @@ export async function removeLegacySeedAccounts() {
     }
   }
 }
+
+let seedOncePromise = null;
+export function ensureSeededOnce() {
+  if (!seedOncePromise) {
+    seedOncePromise = (async () => {
+      await seedCoreRbacAndPlans();
+      await removeLegacySeedAccounts();
+      await ensureSuperAdmin();
+    })().catch((err) => {
+      seedOncePromise = null;
+      throw err;
+    });
+  }
+  return seedOncePromise;
+}
+

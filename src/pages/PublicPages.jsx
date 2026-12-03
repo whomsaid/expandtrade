@@ -49,17 +49,18 @@ import { formatDate, formatDateTime, formatMoney } from '../utils/format.js';
 import { prefetchRoute } from '../utils/routePrefetch.js';
 import { useExpandableList, useSortFeedback } from '../utils/listOrder.js';
 import ViewMoreFooter from '../components/ViewMoreFooter.jsx';
+import FaqAccordion from '../components/FaqAccordion.jsx';
 import DataSkeleton from '../components/DataSkeleton.jsx';
-import heroKigaliImg from '../assets/images/hero_kigali_commerce_1794724575172.jpg';
-import featurePosImg from '../assets/images/feature_pos_inventory_1794724576072.jpg';
-import featureRetailPosImg from '../assets/images/feature_retail_pos_1795098957916.jpg';
-import featureFinanceImg from '../assets/images/feature_finance_analytics_1795098958245.jpg';
-import featureSupplyImg from '../assets/images/feature_supply_orders_1795098958168.jpg';
-import featureTeamImg from '../assets/images/feature_team_branches_1795098958784.jpg';
-import featureAiMarketingImg from '../assets/images/feature_ai_marketing_1795098959310.jpg';
-import projectBiztradeImg from '../assets/images/project_biztrade_africa_1794832786709.jpg';
-import projectKigaliStoreImg from '../assets/images/project_kigali_store_1794832787098.jpg';
-import projectElectroVaultImg from '../assets/images/project_electrovault_1794832787681.jpg';
+import heroKigaliImg from '../assets/images/hero_kigali_commerce_1794724575172.webp';
+import featurePosImg from '../assets/images/feature_pos_inventory_1794724576072.webp';
+import featureRetailPosImg from '../assets/images/feature_retail_pos_1795098957916.webp';
+import featureFinanceImg from '../assets/images/feature_finance_analytics_1795098958245.webp';
+import featureSupplyImg from '../assets/images/feature_supply_orders_1795098958168.webp';
+import featureTeamImg from '../assets/images/feature_team_branches_1795098958784.webp';
+import featureAiMarketingImg from '../assets/images/feature_ai_marketing_1795098959310.webp';
+import projectBiztradeImg from '../assets/images/project_biztrade_africa_1794832786709.webp';
+import projectKigaliStoreImg from '../assets/images/project_kigali_store_1794832787098.webp';
+import projectElectroVaultImg from '../assets/images/project_electrovault_1794832787681.webp';
 
 const FEATURE_ICONS = [
   Building2,     // Business Management
@@ -117,6 +118,8 @@ function FeatureCardMedia({ src, alt, icon: Icon }) {
       <img
         src={src}
         alt={alt}
+        width={800}
+        height={600}
         loading="lazy"
         decoding="async"
         referrerPolicy="no-referrer"
@@ -149,8 +152,14 @@ export function HomePage() {
   const workflowSteps = Array.isArray(rawWorkflowSteps) ? rawWorkflowSteps : [];
   const rawBenefits = t('public.benefits', { returnObjects: true });
   const platformBenefits = Array.isArray(rawBenefits) ? rawBenefits : [];
+  const benefitsBox = useExpandableList(platformBenefits, { initialLimit: 4, sortNewest: false });
   const rawSectors = t('public.sectors', { returnObjects: true });
   const supportedBusinesses = Array.isArray(rawSectors) ? rawSectors : [];
+  const sectorsBox = useExpandableList(supportedBusinesses, { initialLimit: 5, sortNewest: false });
+  const rawProofStats = t('public.proofStats', { returnObjects: true });
+  const proofStats = Array.isArray(rawProofStats) ? rawProofStats : [];
+  const rawFaqItems = t('public.faqItems', { returnObjects: true });
+  const faqItems = Array.isArray(rawFaqItems) ? rawFaqItems : [];
 
   useEffect(() => {
     if (!location.hash) return;
@@ -203,31 +212,31 @@ export function HomePage() {
               {t('public.heroDesc')}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href="#features"
-                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors whitespace-nowrap shrink-0"
-              >
-                {t('nav.features')}
-                <ArrowRight className="w-4 h-4" />
-              </a>
               <Link
                 to="/register"
                 onMouseEnter={() => prefetchRoute('/register')}
                 onFocus={() => prefetchRoute('/register')}
-                className="inline-flex items-center px-5 py-3 text-sm font-semibold text-[#0B192C] dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 min-h-[44px] px-6 py-3 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 shadow-sm transition-colors whitespace-nowrap shrink-0"
               >
-                {t('public.getStarted')}
+                <span>{t('public.getStarted')}</span>
+                <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 to="/businesses"
                 onMouseEnter={() => prefetchRoute('/businesses')}
                 onFocus={() => prefetchRoute('/businesses')}
-                className="inline-flex items-center px-5 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center min-h-[44px] px-5 py-3 text-sm font-semibold text-[#0B192C] dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
               >
-                {t('nav.businesses')}
+                {t('public.exploreDirectory')}
               </Link>
+              <a
+                href="#features"
+                className="inline-flex items-center min-h-[44px] px-4 py-3 text-sm font-semibold text-sky-700 dark:text-sky-400 hover:underline transition-colors whitespace-nowrap shrink-0"
+              >
+                {t('nav.features')}
+              </a>
             </div>
-            <div className="pt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <div className="pt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
               <span>{t('public.bullet1')}</span>
               <span aria-hidden="true">·</span>
               <span>{t('public.bullet2')}</span>
@@ -237,10 +246,12 @@ export function HomePage() {
           </div>
 
           <div className="lg:col-span-6 flex flex-col gap-4 animate-fade-up">
-            <div className="flex-1 min-h-[300px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 relative">
+            <div className="flex-1 min-h-[280px] sm:min-h-[320px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 relative">
               <img
                 src={heroKigaliImg}
                 alt={t('public.heroImgAlt')}
+                width={1200}
+                height={800}
                 fetchPriority="high"
                 decoding="async"
                 referrerPolicy="no-referrer"
@@ -250,28 +261,51 @@ export function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 transition-transform duration-200 hover:-translate-y-0.5">
                 <div className="text-xs font-semibold text-[#0B192C] dark:text-white">{t('public.card1Title')}</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t('public.card1Desc')}</div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{t('public.card1Desc')}</div>
               </div>
               <div className="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 transition-transform duration-200 hover:-translate-y-0.5">
                 <div className="text-xs font-semibold text-[#0B192C] dark:text-white">{t('public.card2Title')}</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t('public.card2Desc')}</div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{t('public.card2Desc')}</div>
               </div>
               <div className="bg-slate-50 dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 transition-transform duration-200 hover:-translate-y-0.5">
                 <div className="text-xs font-semibold text-[#0B192C] dark:text-white">{t('public.card3Title')}</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t('public.card3Desc')}</div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{t('public.card3Desc')}</div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
+      {/* Architecture Capability Strip */}
+      {proofStats.length > 0 && (
+        <section aria-label={t('public.featuresEyebrow')} className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {proofStats.map((stat, idx) => (
+              <div
+                key={idx}
+                className="bg-white dark:bg-slate-900 px-4 py-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col gap-0.5"
+              >
+                <span className="text-xl sm:text-2xl font-extrabold text-[#0B192C] dark:text-white tabular-nums tracking-tight">
+                  {stat.value}
+                </span>
+                <span className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
+                  {stat.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* 2. About BizTrade Africa Section */}
-      <RevealBlock as="section" id="about" className="scroll-mt-20 max-w-7xl mx-auto px-6 py-20 w-full">
+      <RevealBlock as="section" id="about" className="scroll-mt-20 max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-          <div className="lg:col-span-5 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 min-h-[280px]">
+          <div className="lg:col-span-5 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 min-h-[260px]">
             <img
               src={featurePosImg}
               alt={t('public.aboutImgAlt')}
+              width={1200}
+              height={800}
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
@@ -427,7 +461,7 @@ export function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {platformBenefits.map((b, idx) => (
+              {benefitsBox.visibleItems.map((b, idx) => (
                 <div
                   key={idx}
                   className="bg-slate-50 dark:bg-slate-950 p-5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-emerald-500/40"
@@ -438,6 +472,14 @@ export function HomePage() {
                 </div>
               ))}
             </div>
+            <ViewMoreFooter
+              totalCount={benefitsBox.totalCount}
+              visibleCount={benefitsBox.visibleCount}
+              initialLimit={4}
+              expanded={benefitsBox.expanded}
+              onToggle={benefitsBox.toggleExpanded}
+              className="rounded-xl border border-slate-200 dark:border-slate-800"
+            />
           </div>
 
           <div className="pt-8 border-t border-slate-200 dark:border-slate-800 space-y-6">
@@ -458,7 +500,7 @@ export function HomePage() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              {supportedBusinesses.map((sector, idx) => (
+              {sectorsBox.visibleItems.map((sector, idx) => (
                 <div
                   key={idx}
                   className="bg-slate-50 dark:bg-slate-950 px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 flex items-center gap-2"
@@ -468,13 +510,66 @@ export function HomePage() {
                 </div>
               ))}
             </div>
+            <ViewMoreFooter
+              totalCount={sectorsBox.totalCount}
+              visibleCount={sectorsBox.visibleCount}
+              initialLimit={5}
+              expanded={sectorsBox.expanded}
+              onToggle={sectorsBox.toggleExpanded}
+              className="rounded-xl border border-slate-200 dark:border-slate-800"
+            />
           </div>
         </div>
       </RevealBlock>
 
-      {/* 6. Contact Section */}
-      <RevealBlock as="section" id="contact" className="scroll-mt-20 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 py-20">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+      {/* 6. High-Conversion Onboarding Callout & FAQ Accordion */}
+      <RevealBlock as="section" className="bg-slate-50 dark:bg-slate-950 py-14 sm:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
+          <div className="bg-[#0B192C] dark:bg-slate-900 text-white rounded-xl border border-slate-800 p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-2.5 max-w-2xl">
+              <p className="text-xs font-semibold tracking-wide text-sky-400">
+                {t('public.croEyebrow')}
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
+                {t('public.croBannerTitle')}
+              </h2>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                {t('public.croBannerDesc')}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <a
+                href="#contact"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-[#0B192C] bg-white rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>{t('public.croPrimaryBtn')}</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
+              <Link
+                to="/pricing"
+                onMouseEnter={() => prefetchRoute('/pricing')}
+                onFocus={() => prefetchRoute('/pricing')}
+                className="inline-flex items-center min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white border border-slate-600 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              >
+                {t('public.croSecondaryBtn')}
+              </Link>
+            </div>
+          </div>
+
+          <FaqAccordion
+            id="faq"
+            eyebrow={t('public.faqEyebrow')}
+            title={t('public.faqTitle')}
+            description={t('public.faqDesc')}
+            items={faqItems}
+            initialLimit={4}
+          />
+        </div>
+      </RevealBlock>
+
+      {/* 7. Contact Section */}
+      <RevealBlock as="section" id="contact" className="scroll-mt-20 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-16 sm:py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-5 space-y-6">
             <div className="space-y-2">
               <p className="text-xs font-semibold text-sky-700 dark:text-sky-400">{t('public.contactEyebrow')}</p>
@@ -518,7 +613,7 @@ export function HomePage() {
                     href={s.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                   >
                     <span>{s.label}</span>
                     <ExternalLink className="w-3 h-3" />
@@ -530,11 +625,12 @@ export function HomePage() {
 
           <form
             onSubmit={handleHomeContactSubmit}
-            className="lg:col-span-7 bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4"
+            className="lg:col-span-7 bg-slate-50 dark:bg-slate-950 p-6 sm:p-8 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4"
           >
             <h3 className="text-base font-bold text-[#0B192C] dark:text-white">{t('public.sendInquiryTitle')}</h3>
             {contactStatus.text && (
               <div
+                role="status"
                 className={`p-3 rounded-lg text-xs font-medium border ${
                   contactStatus.type === 'success'
                     ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-900'
@@ -546,58 +642,63 @@ export function HomePage() {
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('auth.fullName')}</label>
+                <label htmlFor="home-contact-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('auth.fullName')}</label>
                 <input
+                  id="home-contact-name"
                   required
                   value={contactForm.full_name}
                   onChange={(e) => setContactForm({ ...contactForm, full_name: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('common.email')}</label>
+                <label htmlFor="home-contact-email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('common.email')}</label>
                 <input
+                  id="home-contact-email"
                   required
                   type="email"
                   value={contactForm.email}
                   onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('common.phone')}</label>
+                <label htmlFor="home-contact-phone" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('common.phone')}</label>
                 <input
+                  id="home-contact-phone"
                   value={contactForm.phone}
                   onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('public.businessName')}</label>
+                <label htmlFor="home-contact-business" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('public.businessName')}</label>
                 <input
+                  id="home-contact-business"
                   value={contactForm.business_name}
                   onChange={(e) => setContactForm({ ...contactForm, business_name: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('public.message')}</label>
+              <label htmlFor="home-contact-message" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('public.message')}</label>
               <textarea
+                id="home-contact-message"
                 required
                 rows={4}
                 value={contactForm.message}
                 onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
                 placeholder={t('public.messagePlaceholder')}
-                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
               />
             </div>
             <button
               type="submit"
               disabled={submittingContact}
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60 transition-colors"
+              className="min-h-[44px] px-6 py-2.5 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60 transition-colors cursor-pointer"
             >
               {submittingContact ? t('public.sending') : t('public.sendMessage')}
             </button>
@@ -750,21 +851,23 @@ export function PublicBusinessesPage() {
           </div>
           <div className="flex flex-col sm:flex-row flex-wrap gap-3 w-full lg:w-auto">
             <div className="relative flex-1 sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-3.5" aria-hidden="true" />
               <input
+                aria-label={t('public.searchBusinessesPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('public.searchBusinessesPlaceholder')}
-                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+                className="w-full min-h-[44px] pl-9 pr-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
               />
             </div>
             <select
+              aria-label={t('public.allCategories')}
               value={category}
               onChange={(e) => {
                 setCategory(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+              className="min-h-[44px] px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
             >
               <option value="">{t('public.allCategories')}</option>
               {categories.map((cat) => (
@@ -773,12 +876,13 @@ export function PublicBusinessesPage() {
             </select>
             {districts.length > 0 && (
               <select
+                aria-label={t('public.allLocations')}
                 value={district}
                 onChange={(e) => {
                   setDistrict(e.target.value);
                   setPage(1);
                 }}
-                className="px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+                className="min-h-[44px] px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
               >
                 <option value="">{t('public.allLocations')}</option>
                 {districts.map((dist) => (
@@ -793,7 +897,7 @@ export function PublicBusinessesPage() {
                 setSort(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+              className="min-h-[44px] px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
             >
               <option value="newest">{t('search.sortNewest')}</option>
               <option value="name">{t('search.sortName')}</option>
@@ -1633,6 +1737,7 @@ export function FeaturesPage() {
   const { t } = useTranslation();
   const rawModules = t('public.featuresPageModules', { returnObjects: true });
   const modules = Array.isArray(rawModules) ? rawModules : [];
+  const modulesBox = useExpandableList(modules, { initialLimit: 6, sortNewest: false });
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -1663,31 +1768,41 @@ export function FeaturesPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {modules.map((mod, idx) => {
-            const Icon = FEATURE_ICONS[idx % FEATURE_ICONS.length];
-            const imageSrc = FEATURE_IMAGES[idx % FEATURE_IMAGES.length];
-            return (
-              <article
-                key={mod.title || idx}
-                className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col hover:border-sky-500/50 dark:hover:border-sky-500/50 transition-[transform,border-color] duration-200 hover:-translate-y-0.5"
-              >
-                <FeatureCardMedia src={imageSrc} alt={mod.title} icon={Icon} />
-                <div className="p-5 sm:p-6 space-y-2.5 flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-mono text-sky-700 dark:text-sky-400 font-semibold tabular-nums">
-                      {String(idx + 1).padStart(2, '0')}.
-                    </span>
-                    <div className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-sky-700 dark:text-sky-400 shrink-0">
-                      <Icon className="w-4 h-4" />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {modulesBox.visibleItems.map((mod, idx) => {
+              const Icon = FEATURE_ICONS[idx % FEATURE_ICONS.length];
+              const imageSrc = FEATURE_IMAGES[idx % FEATURE_IMAGES.length];
+              return (
+                <article
+                  key={mod.title || idx}
+                  className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col hover:border-sky-500/50 dark:hover:border-sky-500/50 transition-[transform,border-color] duration-200 hover:-translate-y-0.5"
+                >
+                  <FeatureCardMedia src={imageSrc} alt={mod.title} icon={Icon} />
+                  <div className="p-5 sm:p-6 space-y-2.5 flex-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-mono text-sky-700 dark:text-sky-400 font-semibold tabular-nums">
+                        {String(idx + 1).padStart(2, '0')}.
+                      </span>
+                      <div className="w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-sky-700 dark:text-sky-400 shrink-0">
+                        <Icon className="w-4 h-4" />
+                      </div>
                     </div>
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">{mod.title}</h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{mod.desc}</p>
                   </div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">{mod.title}</h2>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{mod.desc}</p>
-                </div>
-              </article>
-            );
-          })}
+                </article>
+              );
+            })}
+          </div>
+          <ViewMoreFooter
+            totalCount={modulesBox.totalCount}
+            visibleCount={modulesBox.visibleCount}
+            initialLimit={6}
+            expanded={modulesBox.expanded}
+            onToggle={modulesBox.toggleExpanded}
+            className="rounded-xl border border-slate-200 dark:border-slate-800"
+          />
         </div>
       </main>
       <PublicFooter />
@@ -1741,7 +1856,7 @@ export function PricingPage() {
               type="button"
               onClick={() => setBilling('monthly')}
               aria-pressed={billing === 'monthly'}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+              className={`min-h-[40px] px-4 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                 billing === 'monthly'
                   ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1753,7 +1868,7 @@ export function PricingPage() {
               type="button"
               onClick={() => setBilling('annual')}
               aria-pressed={billing === 'annual'}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+              className={`min-h-[40px] px-4 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
                 billing === 'annual'
                   ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1923,6 +2038,15 @@ export function PricingPage() {
             </div>
           </section>
         )}
+
+        <FaqAccordion
+          id="pricing-faq"
+          eyebrow={t('public.faqEyebrow')}
+          title={t('public.faqTitle')}
+          description={t('public.faqDesc')}
+          items={Array.isArray(t('public.faqItems', { returnObjects: true })) ? t('public.faqItems', { returnObjects: true }) : []}
+          initialLimit={4}
+        />
       </main>
       <PublicFooter />
     </div>
@@ -1982,57 +2106,62 @@ export function ContactPage() {
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('auth.fullName')}</label>
+              <label htmlFor="contact-full-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('auth.fullName')}</label>
               <input
+                id="contact-full-name"
                 required
                 value={form.full_name}
                 onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('common.email')}</label>
+              <label htmlFor="contact-email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('common.email')}</label>
               <input
+                id="contact-email"
                 required
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('common.phone')}</label>
+              <label htmlFor="contact-phone" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('common.phone')}</label>
               <input
+                id="contact-phone"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('public.businessName')}</label>
+              <label htmlFor="contact-business-name" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('public.businessName')}</label>
               <input
+                id="contact-business-name"
                 value={form.business_name}
                 onChange={(e) => setForm({ ...form, business_name: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('public.message')}</label>
+            <label htmlFor="contact-message" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('public.message')}</label>
             <textarea
+              id="contact-message"
               required
               rows={4}
               value={form.message}
               onChange={(e) => setForm({ ...form, message: e.target.value })}
-              className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
             />
           </div>
           <button
             type="submit"
             disabled={submitting}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60"
+            className="min-h-[44px] px-6 py-2.5 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-60 cursor-pointer"
           >
             {submitting ? t('public.sending') : t('public.sendInquiry')}
           </button>
@@ -2087,29 +2216,31 @@ export function TrackOrderPage() {
         <form onSubmit={handleTrack} className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('public.orderNumber')}</label>
+              <label htmlFor="track-order-number" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('public.orderNumber')}</label>
               <input
+                id="track-order-number"
                 required
                 placeholder="ORD-123456"
                 value={orderNumber}
                 onChange={(e) => setOrderNumber(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('public.customerPhone')}</label>
+              <label htmlFor="track-customer-phone" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('public.customerPhone')}</label>
               <input
+                id="track-customer-phone"
                 required
                 placeholder="+250788..."
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500"
+            className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 cursor-pointer"
           >
             <Search className="w-4 h-4" />
             {t('public.trackOrderBtn')}
@@ -2165,9 +2296,23 @@ export function LegalPage({ type = 'terms', title }) {
   const eyebrow = isPrivacy ? t('public.privacyEyebrow') : t('public.termsEyebrow');
   const subtitle = isPrivacy ? t('public.privacySubtitle') : t('public.termsSubtitle');
   const rawSections = t(isPrivacy ? 'public.privacySections' : 'public.termsSections', { returnObjects: true });
-  const sections = Array.isArray(rawSections) ? rawSections : [];
+  const sections = useMemo(() => (Array.isArray(rawSections) ? rawSections : []), [rawSections]);
+  const sectionsBox = useExpandableList(sections, { initialLimit: 4, sortNewest: false });
   const supportEmail = config.support_email || 'allofme140@gmail.com';
   const platformName = config.platform_name || 'BizTrade Africa';
+
+  const handleTocClick = (e, idx) => {
+    if (idx >= 4 && !sectionsBox.expanded) {
+      e.preventDefault();
+      sectionsBox.setExpanded(true);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const el = document.getElementById(`legal-section-${idx + 1}`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -2225,6 +2370,7 @@ export function LegalPage({ type = 'terms', title }) {
                 <li key={sec.id || idx}>
                   <a
                     href={`#legal-section-${idx + 1}`}
+                    onClick={(e) => handleTocClick(e, idx)}
                     className="inline-flex items-baseline gap-2 text-slate-700 dark:text-slate-300 hover:text-sky-700 dark:hover:text-sky-400 transition-colors"
                   >
                     <span className="font-mono text-xs text-slate-400 dark:text-slate-500">
@@ -2239,7 +2385,7 @@ export function LegalPage({ type = 'terms', title }) {
         )}
 
         <div className="space-y-5">
-          {sections.map((sec, idx) => (
+          {sectionsBox.visibleItems.map((sec, idx) => (
             <section
               key={sec.id || idx}
               id={`legal-section-${idx + 1}`}
@@ -2271,6 +2417,14 @@ export function LegalPage({ type = 'terms', title }) {
               )}
             </section>
           ))}
+          <ViewMoreFooter
+            totalCount={sectionsBox.totalCount}
+            visibleCount={sectionsBox.visibleCount}
+            initialLimit={4}
+            expanded={sectionsBox.expanded}
+            onToggle={sectionsBox.toggleExpanded}
+            className="rounded-xl border border-slate-200 dark:border-slate-800"
+          />
         </div>
 
         <div className="bg-slate-100 dark:bg-slate-900/70 p-6 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -30,10 +30,12 @@ import PublicHeader from '../components/PublicHeader.jsx';
 import PublicFooter from '../components/PublicFooter.jsx';
 import PageBreadcrumb from '../components/PageBreadcrumb.jsx';
 import { RevealBlock } from '../hooks/useRevealOnScroll.js';
+import ViewMoreFooter from '../components/ViewMoreFooter.jsx';
+import { useExpandableList } from '../utils/listOrder.js';
 import { usePlatformConfig } from '../context/PlatformConfigContext.jsx';
 import { prefetchRoute } from '../utils/routePrefetch.js';
-import heroKigaliImg from '../assets/images/hero_kigali_commerce_1794724575172.jpg';
-import featurePosImg from '../assets/images/feature_pos_inventory_1794724576072.jpg';
+import heroKigaliImg from '../assets/images/hero_kigali_commerce_1794724575172.webp';
+import featurePosImg from '../assets/images/feature_pos_inventory_1794724576072.webp';
 
 const MODULE_ICONS = [
   Building2,
@@ -74,15 +76,18 @@ export default function AboutPage() {
 
   const rawModules = t('public.features', { returnObjects: true });
   const modules = Array.isArray(rawModules) ? rawModules : [];
+  const modulesBox = useExpandableList(modules, { initialLimit: 6, sortNewest: false });
 
   const rawWorkflowSteps = t('public.workflowSteps', { returnObjects: true });
   const workflowSteps = Array.isArray(rawWorkflowSteps) ? rawWorkflowSteps : [];
 
   const rawBenefits = t('public.benefits', { returnObjects: true });
   const benefits = Array.isArray(rawBenefits) ? rawBenefits : [];
+  const benefitsBox = useExpandableList(benefits, { initialLimit: 4, sortNewest: false });
 
   const rawSectors = t('public.sectors', { returnObjects: true });
   const sectors = Array.isArray(rawSectors) ? rawSectors : [];
+  const sectorsBox = useExpandableList(sectors, { initialLimit: 5, sortNewest: false });
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -146,6 +151,8 @@ export default function AboutPage() {
                 <img
                   src={heroKigaliImg}
                   alt={t('public.heroImgAlt')}
+                  width={1200}
+                  height={800}
                   decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
@@ -180,6 +187,8 @@ export default function AboutPage() {
               <img
                 src={featurePosImg}
                 alt={t('public.aboutImgAlt')}
+                width={1200}
+                height={800}
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
@@ -358,7 +367,7 @@ export default function AboutPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {modules.map((mod, idx) => {
+                {modulesBox.visibleItems.map((mod, idx) => {
                   const Icon = MODULE_ICONS[idx % MODULE_ICONS.length];
                   return (
                     <div
@@ -381,6 +390,14 @@ export default function AboutPage() {
                   );
                 })}
               </div>
+              <ViewMoreFooter
+                totalCount={modulesBox.totalCount}
+                visibleCount={modulesBox.visibleCount}
+                initialLimit={6}
+                expanded={modulesBox.expanded}
+                onToggle={modulesBox.toggleExpanded}
+                className="-mx-6 sm:-mx-8 -mb-6 sm:-mb-8 rounded-b-xl"
+              />
             </div>
           )}
         </RevealBlock>
@@ -424,7 +441,7 @@ export default function AboutPage() {
                   {t('public.benefitsTitle')}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {benefits.map((b, idx) => (
+                  {benefitsBox.visibleItems.map((b, idx) => (
                     <div
                       key={idx}
                       className="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5"
@@ -439,6 +456,14 @@ export default function AboutPage() {
                     </div>
                   ))}
                 </div>
+                <ViewMoreFooter
+                  totalCount={benefitsBox.totalCount}
+                  visibleCount={benefitsBox.visibleCount}
+                  initialLimit={4}
+                  expanded={benefitsBox.expanded}
+                  onToggle={benefitsBox.toggleExpanded}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800"
+                />
               </div>
             )}
 
@@ -464,7 +489,7 @@ export default function AboutPage() {
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  {sectors.map((sector, idx) => (
+                  {sectorsBox.visibleItems.map((sector, idx) => (
                     <div
                       key={idx}
                       className="bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 flex items-center gap-2"
@@ -474,6 +499,14 @@ export default function AboutPage() {
                     </div>
                   ))}
                 </div>
+                <ViewMoreFooter
+                  totalCount={sectorsBox.totalCount}
+                  visibleCount={sectorsBox.visibleCount}
+                  initialLimit={5}
+                  expanded={sectorsBox.expanded}
+                  onToggle={sectorsBox.toggleExpanded}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800"
+                />
               </div>
             )}
           </div>

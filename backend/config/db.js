@@ -1581,37 +1581,77 @@ async function ensurePostgresSchemaAndIndexes(pool) {
   await pool.query(ddl);
 }
 
-export async function initDatabase() {
-  if (env.dbClient === 'postgres' && env.databaseUrl) {
-    if (env.databaseUrl.includes('[YOUR-DATABASE-PASSWORD]')) {
-      console.warn(
-        '[DB] DATABASE_URL still contains [YOUR-DATABASE-PASSWORD] placeholder; falling back to local persistent SQLite until a real password is provided.'
-      );
-    } else {
-      try {
-        pgPool = new PgPool({
-          connectionString: env.databaseUrl,
-          max: 20,
-          idleTimeoutMillis: 30_000,
-          connectionTimeoutMillis: 10_000,
-          ssl: env.databaseSsl ? { rejectUnauthorized: false } : false,
-        });
-        pgPool.on('error', (poolErr) => {
-          console.error('[DB] Unexpected PostgreSQL pool error:', poolErr.message);
-        });
-        await pgPool.query('SELECT 1');
-        await ensurePostgresSchemaAndIndexes(pgPool);
-        activeDialect = 'postgres';
-        console.log('[DB] Connected to PostgreSQL (Supabase) database');
-        return { dialect: activeDialect };
-      } catch (err) {
-        console.warn('[DB] PostgreSQL unavailable, falling back to persistent SQLite:', err.message);
-        if (pgPool) {
-          await pgPool.end().catch(() => {});
-          pgPool = null;
-        }
+const TRANSIENT_PG_CODES = new Set([
+  '57P01', // admin_shutdown: terminating connection due to administrator command
+  '57P02', // crash_shutdown
+  '57P03', // cannot_connect_now (database starting up)
+  '53300', // too_many_connections
+  '08000',
+  '08001',
+  '08003',
+  '08006',
+  'ECONNRESET',
+  'EPIPE',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+]);
+
+function isTransientPgConnectionError(err) {
+  if (!err) return false;
+  const code = String(err.code || '').toUpperCase();
+  if (TRANSIENT_PG_CODES.has(code)) return true;
+  const msg = String(err.message || '').toLowerCase();
+  return (
+    msg.includes('terminating connection due to administrator command') ||
+    msg.includes('connection terminated unexpectedly') ||
+    msg.includes('client has encountered a connection error') ||
+    msg.includes('the database system is starting up') ||
+    msg.includes('server closed the connection unexpectedly')
+  );
+}
+
+async function withPgRetry(fn, retries = 2) {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt < retries && isTransientPgConnectionError(err)) {
+        attempt += 1;
+        const delayMs = String(err?.code || '') === '57P03' ? 600 : 150 * attempt;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
       }
+      throw err;
     }
+  }
+}
+
+export async function initDatabase() {
+  if (env.dbClient === 'postgres' && env.sql.host) {
+    if (!pgPool) {
+      pgPool = new PgPool({
+        host: env.sql.host,
+        user: env.sql.user,
+        password: env.sql.password,
+        database: env.sql.database,
+        max: 15,
+        idleTimeoutMillis: 10_000,
+        connectionTimeoutMillis: 15_000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10_000,
+        allowExitOnIdle: true,
+      });
+      pgPool.on('error', (poolErr) => {
+        if (isTransientPgConnectionError(poolErr)) {
+          // Cloud SQL proxy / scale-to-zero terminated an idle socket; pg.Pool evicts it automatically.
+          return;
+        }
+        console.warn('[DB] Idle PostgreSQL client recycled:', poolErr.message);
+      });
+    }
+    activeDialect = 'postgres';
+    return { dialect: activeDialect };
   }
 
   if (env.dbClient === 'mysql' && env.mysql.host) {
@@ -1893,7 +1933,7 @@ export async function query(sql, params = []) {
   const safeParams = normalizeParams(params);
   const adapted = adaptSqlForDialect(sql, false);
   if (activeDialect === 'postgres') {
-    const res = await pgPool.query(adapted, safeParams);
+    const res = await withPgRetry(() => pgPool.query(adapted, safeParams));
     return res.rows;
   }
   if (activeDialect === 'mysql') {
@@ -1913,7 +1953,7 @@ export async function execute(sql, params = []) {
   const safeParams = normalizeParams(params);
   const adapted = adaptSqlForDialect(sql, true);
   if (activeDialect === 'postgres') {
-    const res = await pgPool.query(adapted, safeParams);
+    const res = await withPgRetry(() => pgPool.query(adapted, safeParams));
     return {
       insertId: Number(res.rows?.[0]?.id || 0),
       affectedRows: Number(res.rowCount || 0),
@@ -1936,8 +1976,17 @@ export async function execute(sql, params = []) {
 
 export async function transaction(callback) {
   if (activeDialect === 'postgres') {
-    const client = await pgPool.connect();
-    await client.query('BEGIN');
+    const client = await withPgRetry(async () => {
+      const c = await pgPool.connect();
+      try {
+        await c.query('BEGIN');
+        return c;
+      } catch (beginErr) {
+        c.release(true);
+        throw beginErr;
+      }
+    });
+    let txError = false;
     try {
       const tx = {
         query: async (sql, params = []) => {
@@ -1960,10 +2009,11 @@ export async function transaction(callback) {
       await client.query('COMMIT');
       return result;
     } catch (err) {
+      txError = isTransientPgConnectionError(err);
       await client.query('ROLLBACK').catch(() => {});
       throw err;
     } finally {
-      client.release();
+      client.release(txError);
     }
   }
 
@@ -2033,4 +2083,15 @@ export async function transaction(callback) {
 
 export function roundMoney(val) {
   return Math.round((Number(val) + Number.EPSILON) * 100) / 100;
+}
+
+export async function closeDatabase() {
+  if (pgPool) {
+    await pgPool.end().catch(() => {});
+    pgPool = null;
+  }
+  if (mysqlPool) {
+    await mysqlPool.end().catch(() => {});
+    mysqlPool = null;
+  }
 }

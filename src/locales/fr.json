@@ -612,6 +612,47 @@
       "Entreprises de services",
       "Petites et moyennes entreprises (PME)"
     ],
+    "proofStats": [
+      { "value": "17+", "label": "Modules ERP & POS intégrés" },
+      { "value": "4", "label": "Portails connectés par rôle" },
+      { "value": "3", "label": "Langues disponibles (EN / FR / RW)" },
+      { "value": "100%", "label": "Isolation multi-succursales" }
+    ],
+    "exploreDirectory": "Explorer l'annuaire",
+    "croEyebrow": "Prêt pour une croissance structurée ?",
+    "croBannerTitle": "Passez des tableurs dispersés à un espace de gestion unifié.",
+    "croBannerDesc": "Lancez vos vitrines clients, connectez vos caisses POS multi-succursales, automatisez la paie et les finances, et pilotez vos équipes avec traçabilité.",
+    "croPrimaryBtn": "Demander l'intégration",
+    "croSecondaryBtn": "Comparer les tarifs",
+    "faqEyebrow": "Questions fréquentes",
+    "faqTitle": "Tout savoir sur BizTrade Africa",
+    "faqDesc": "Réponses claires sur la configuration POS multi-succursales, le chiffrement sécurisé, les langues et les boutiques en ligne.",
+    "faqItems": [
+      {
+        "question": "Qu'est-ce que BizTrade Africa et à qui s'adresse la plateforme ?",
+        "answer": "BizTrade Africa est une plateforme ERP multi-locataires tout-en-un (POS, stocks, finances, paie, recrutement RH et annuaire commercial) conçue pour les boutiques, pharmacies, grossistes, quincailleries, restaurants et entreprises de services en Afrique."
+      },
+      {
+        "question": "Comment fonctionnent les stocks et transferts entre succursales ?",
+        "answer": "Chaque entreprise gère ses magasins et entrepôts dans un espace unifié. Les équipes enregistrent ventes POS, achats fournisseurs et transferts inter-succursales avec mise à jour des quantités et alertes de rupture en temps réel."
+      },
+      {
+        "question": "Comment BizTrade Africa protège-t-il les données commerciales ?",
+        "answer": "Tout le trafic est protégé par chiffrement HTTPS et en-têtes de sécurité stricts. Chaque espace d'entreprise est isolé avec permissions par rôle, mots de passe hachés, connexion Google vérifiée et journaux d'audit."
+      },
+      {
+        "question": "Quelles langues et devises sont prises en charge ?",
+        "answer": "L'interface bascule instantanément entre l'anglais, le français et le kinyarwanda en mode clair ou sombre. Les entreprises configurent leur devise (RWF, USD, KES, EUR) et leurs taux de TVA par succursale."
+      },
+      {
+        "question": "Comment les clients trouvent-ils les entreprises et suivent-ils leurs commandes ?",
+        "answer": "Les entreprises approuvées publient leurs catalogues de produits, vidéos promotionnelles et offres d'emploi dans l'annuaire public. Les clients commandent en ligne et suivent la livraison en direct via le suivi de commande."
+      },
+      {
+        "question": "Comment intégrer son entreprise et choisir un abonnement ?",
+        "answer": "Envoyez une demande via le formulaire d'intégration ou créez un compte gratuit pour découvrir la plateforme. Comparez les forfaits mensuels et annuels transparents sur la page Tarifs."
+      }
+    ],
     "contactEyebrow": "Contact & Intégration",
     "contactTitle": "Contacter l'équipe BizTrade Africa",
     "contactDesc": "Contactez-nous pour demander l'inscription d'une entreprise, une démonstration ou des informations sur l'administration.",

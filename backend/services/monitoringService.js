@@ -436,15 +436,15 @@ export async function runSystemVerificationSuite({ triggerType = 'manual', trigg
 }
 
 export function startMonitoringScheduler(intervalMs = 5 * 60 * 1000) {
-  seedRequirementsRegister().catch((err) => {
-    console.error('[Monitoring Seed Error]', err.message);
-  });
   if (schedulerHandle) return;
   // Delay initial background check slightly after boot so startup stays fast
-  setTimeout(() => {
-    runSystemVerificationSuite({ triggerType: 'scheduled' }).catch((err) => {
+  setTimeout(async () => {
+    try {
+      await seedRequirementsRegister();
+      await runSystemVerificationSuite({ triggerType: 'scheduled' });
+    } catch (err) {
       console.error('[Monitoring Initial Run Error]', err.message);
-    });
+    }
   }, 5000);
   schedulerHandle = setInterval(() => {
     runSystemVerificationSuite({ triggerType: 'scheduled' }).catch((err) => {
