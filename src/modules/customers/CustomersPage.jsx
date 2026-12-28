@@ -10,6 +10,7 @@ import UserAvatar from '../../components/UserAvatar.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import WhatsAppContactButton from '../../components/WhatsAppContactButton.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue.js';
 
 export default function CustomersPage() {
   const { t } = useTranslation();
@@ -28,6 +29,7 @@ export default function CustomersPage() {
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const debouncedSearch = useDebouncedValue(search, 250);
   const currency = workspace?.business?.currency_code || 'RWF';
   const customersBox = useExpandableList(customers, { initialLimit: 6, sortNewest: true });
   const customerSalesBox = useExpandableList(history?.sales, { initialLimit: 5, sortNewest: true });
@@ -59,7 +61,7 @@ export default function CustomersPage() {
     }
     setLoading(true);
     try {
-      const { data } = await api.get('/customers', { params: { search }, signal });
+      const { data } = await api.get('/customers', { params: { search: debouncedSearch }, signal });
       setCustomers(data.customers || []);
       setError('');
     } catch (err) {
@@ -67,7 +69,7 @@ export default function CustomersPage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [activeBusinessId, search]);
+  }, [activeBusinessId, debouncedSearch]);
 
   useEffect(() => {
     const q = searchParams.get('q');

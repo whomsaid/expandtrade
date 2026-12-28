@@ -7,6 +7,7 @@ import { formatDateTime, formatMoney } from '../../utils/format.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { useExpandableList } from '../../utils/listOrder.js';
+import { useRealtimeEvents } from '../../hooks/useRealtimeEvents.js';
 
 export default function InventoryPage() {
   const { t } = useTranslation();
@@ -28,14 +29,15 @@ export default function InventoryPage() {
   const currency = workspace?.business?.currency_code || 'RWF';
   const branches = workspace?.branches || [];
 
-  const loadInventory = useCallback(async (signal) => {
+  const loadInventory = useCallback(async (signal, opts = {}) => {
+    const silent = Boolean(opts?.silent);
     if (!activeBusinessId) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
-      const reqConfig = signal ? { signal } : undefined;
+      const reqConfig = signal instanceof AbortSignal ? { signal } : undefined;
       const [invRes, movRes] = await Promise.all([
         api.get('/inventory', reqConfig),
         api.get('/stock-movements', reqConfig),
@@ -49,9 +51,9 @@ export default function InventoryPage() {
       setMovements(movRes.data.movements || []);
       setError('');
     } catch (err) {
-      if (!err?.isCanceled) setError(err.message);
+      if (!err?.isCanceled && !silent) setError(err.message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [activeBusinessId, activeBranchId]);
 
@@ -63,6 +65,12 @@ export default function InventoryPage() {
     loadInventory(controller.signal);
     return () => controller.abort();
   }, [loadInventory]);
+
+  useRealtimeEvents(
+    ['inventory:updated', 'sale:created', 'sale:updated', 'order:updated'],
+    () => loadInventory(undefined, { silent: true }),
+    { enabled: Boolean(activeBusinessId), debounceMs: 250 }
+  );
 
   const handleAdjust = async (e) => {
     e.preventDefault();
@@ -303,7 +311,7 @@ export default function InventoryPage() {
       {/* Adjust Stock Modal */}
       {showAdjust && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-scale-in">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in">
             <h2 className="text-base font-bold text-[#0B192C] dark:text-slate-100">{t('inventory.adjustModalTitle')}</h2>
             {modalError && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">{modalError}</div>}
             <form onSubmit={handleAdjust} className="space-y-3 text-xs">
@@ -313,7 +321,7 @@ export default function InventoryPage() {
                   {items.map((i) => <option key={i.product_id} value={i.product_id}>{t('inventory.onHandOption', { name: i.name, qty: i.quantity })}</option>)}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('inventory.adjustmentType')}</label>
                   <select value={adjForm.adjustment_type} onChange={(e) => setAdjForm({ ...adjForm, adjustment_type: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
@@ -344,11 +352,11 @@ export default function InventoryPage() {
       {/* Transfer Stock Modal */}
       {showTransfer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-scale-in">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in">
             <h2 className="text-base font-bold text-[#0B192C] dark:text-slate-100">{t('inventory.transferModalTitle')}</h2>
             {modalError && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">{modalError}</div>}
             <form onSubmit={handleTransfer} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('inventory.fromBranch')}</label>
                   <select value={trfForm.from_branch_id} onChange={(e) => setTrfForm({ ...trfForm, from_branch_id: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
@@ -362,7 +370,7 @@ export default function InventoryPage() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('inventory.productLabel')}</label>
                   <select value={trfForm.product_id} onChange={(e) => setTrfForm({ ...trfForm, product_id: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">

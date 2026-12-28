@@ -6,6 +6,7 @@ import { authenticate } from '../middleware/auth.js';
 import { requireBusiness, requirePermission } from '../middleware/tenant.js';
 import { validateRequest } from '../middleware/errorHandler.js';
 import { emitToBusiness, logAudit, notifyBusinessManagers } from '../services/auditService.js';
+import { invalidatePrefix } from '../services/cacheService.js';
 
 const router = express.Router();
 
@@ -337,10 +338,19 @@ router.post(
         changes: { total: outcome.receipt.total_amount, payment_status: outcome.receipt.payment_status },
       });
 
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:storefront:');
+
       emitToBusiness(req.businessId, 'sale:created', {
         saleId: outcome.saleId,
         reference_number: outcome.reference_number,
         total_amount: outcome.receipt.total_amount,
+      });
+      emitToBusiness(req.businessId, 'inventory:updated', {
+        branch_id: req.branchId,
+        saleId: outcome.saleId,
       });
 
       res.status(201).json(outcome);
@@ -405,6 +415,8 @@ router.post(
         entityId: req.params.id,
         changes: { amount: payAmt, payment_method },
       });
+
+      invalidatePrefix(`dashboard:${req.businessId}:`);
 
       emitToBusiness(req.businessId, 'sale:updated', {
         saleId: req.params.id,
@@ -482,6 +494,14 @@ router.post(
         changes: { reason, restock_items },
       });
 
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      if (restock_items) {
+        invalidatePrefix('public:products:');
+        invalidatePrefix('public:businesses:');
+        invalidatePrefix('public:storefront:');
+        emitToBusiness(req.businessId, 'inventory:updated', { saleId: req.params.id });
+      }
+
       emitToBusiness(req.businessId, 'sale:updated', {
         saleId: req.params.id,
         type: 'refund',
@@ -508,5 +528,245 @@ router.get('/receipts/:saleId', authenticate, requireBusiness, async (req, res, 
     next(err);
   }
 });
+
+// ================= CASHIER SHIFTS =================
+async function resolveShiftBranchId(req, explicitBranchId) {
+  const direct = Number(explicitBranchId || req.branchId || 0);
+  if (direct) return direct;
+  const fallback = await queryOne(
+    'SELECT id FROM branches WHERE business_id = ? AND is_active = 1 ORDER BY is_main DESC, id ASC LIMIT 1',
+    [req.businessId]
+  );
+  return Number(fallback?.id || 0);
+}
+
+router.get('/pos/shift/current', authenticate, requireBusiness, async (req, res, next) => {
+  try {
+    const targetBranchId = await resolveShiftBranchId(req, req.query.branch_id);
+    if (!targetBranchId) {
+      return res.json({ activeShift: null, branchOpenShifts: [], lastClosedShift: null });
+    }
+
+    const [branchOpenShifts, lastClosedShift] = await Promise.all([
+      query(
+        `SELECT cs.*, u.full_name AS cashier_name, u.avatar_url AS cashier_avatar, b.name AS branch_name
+         FROM cashier_shifts cs
+         JOIN users u ON u.id = cs.user_id
+         JOIN branches b ON b.id = cs.branch_id
+         WHERE cs.business_id = ? AND cs.branch_id = ? AND cs.status = 'open'
+         ORDER BY cs.id DESC`,
+        [req.businessId, targetBranchId]
+      ),
+      queryOne(
+        `SELECT cs.*, u.full_name AS cashier_name, b.name AS branch_name
+         FROM cashier_shifts cs
+         JOIN users u ON u.id = cs.user_id
+         JOIN branches b ON b.id = cs.branch_id
+         WHERE cs.business_id = ? AND cs.branch_id = ? AND cs.status = 'closed'
+         ORDER BY cs.id DESC LIMIT 1`,
+        [req.businessId, targetBranchId]
+      ),
+    ]);
+
+    const myShift = branchOpenShifts.find((s) => Number(s.user_id) === Number(req.user.id)) || null;
+    let activeShiftStats = null;
+    if (myShift) {
+      const salesRow = await queryOne(
+        `SELECT COUNT(*) AS tx_count, COALESCE(SUM(total_amount), 0) AS total_sales
+         FROM sales
+         WHERE business_id = ? AND branch_id = ? AND cashier_user_id = ?
+           AND sale_status NOT IN ('cancelled', 'refunded') AND created_at >= ?`,
+        [req.businessId, targetBranchId, req.user.id, myShift.opened_at]
+      );
+      activeShiftStats = {
+        ...myShift,
+        shift_sales_count: Number(salesRow?.tx_count || 0),
+        shift_sales_total: roundMoney(salesRow?.total_sales || 0),
+      };
+    }
+
+    res.json({
+      activeShift: activeShiftStats,
+      branchOpenShifts,
+      lastClosedShift: lastClosedShift || null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post(
+  '/pos/shift/open',
+  authenticate,
+  requireBusiness,
+  requirePermission('pos.sell'),
+  [
+    body('opening_cash').optional().isFloat({ min: 0 }).withMessage('Opening cash must be zero or greater'),
+    body('opening_float').optional().isFloat({ min: 0 }).withMessage('Opening cash must be zero or greater'),
+  ],
+  validateRequest,
+  async (req, res, next) => {
+    try {
+      const branchId = await resolveShiftBranchId(req, req.body.branch_id);
+      if (!branchId) return res.status(400).json({ error: 'Active branch is required to open a shift' });
+
+      const branch = await queryOne('SELECT id, name FROM branches WHERE id = ? AND business_id = ?', [
+        branchId,
+        req.businessId,
+      ]);
+      if (!branch) return res.status(404).json({ error: 'Branch not found' });
+
+      const existing = await queryOne(
+        `SELECT cs.*, u.full_name AS cashier_name, b.name AS branch_name
+         FROM cashier_shifts cs
+         JOIN users u ON u.id = cs.user_id
+         JOIN branches b ON b.id = cs.branch_id
+         WHERE cs.business_id = ? AND cs.branch_id = ? AND cs.user_id = ? AND cs.status = 'open'
+         ORDER BY cs.id DESC LIMIT 1`,
+        [req.businessId, branchId, req.user.id]
+      );
+      if (existing) {
+        return res.json({ shift: existing, already_open: true, message: 'Cashier shift is already open.' });
+      }
+
+      const openingCash = roundMoney(req.body.opening_cash ?? req.body.opening_float ?? 0);
+      const notes = String(req.body.notes || '').trim() || null;
+      const ins = await execute(
+        `INSERT INTO cashier_shifts (business_id, branch_id, user_id, status, opening_cash, notes)
+         VALUES (?, ?, ?, 'open', ?, ?)`,
+        [req.businessId, branchId, req.user.id, openingCash, notes]
+      );
+      const shift = await queryOne(
+        `SELECT cs.*, u.full_name AS cashier_name, b.name AS branch_name
+         FROM cashier_shifts cs
+         JOIN users u ON u.id = cs.user_id
+         JOIN branches b ON b.id = cs.branch_id
+         WHERE cs.id = ?`,
+        [ins.insertId]
+      );
+
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      await logAudit({
+        businessId: req.businessId,
+        branchId,
+        userId: req.user.id,
+        action: 'shift.opened',
+        entityType: 'cashier_shift',
+        entityId: ins.insertId,
+        changes: { opening_cash: openingCash, branch_name: branch.name },
+      });
+      emitToBusiness(req.businessId, 'shift:updated', {
+        branchId,
+        userId: req.user.id,
+        status: 'open',
+        shift,
+      });
+
+      res.status(201).json({ shift, message: `Shift opened at ${branch.name}` });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/pos/shift/close',
+  authenticate,
+  requireBusiness,
+  requirePermission('pos.sell'),
+  [
+    body('closing_cash').optional().isFloat({ min: 0 }).withMessage('Closing cash must be zero or greater'),
+    body('closing_float').optional().isFloat({ min: 0 }).withMessage('Closing cash must be zero or greater'),
+  ],
+  validateRequest,
+  async (req, res, next) => {
+    try {
+      const branchId = await resolveShiftBranchId(req, req.body.branch_id);
+      const requestedShiftId = req.body.shift_id ? Number(req.body.shift_id) : null;
+      const canManageAll = ['business_owner', 'business_admin', 'manager', 'branch_manager'].includes(req.membership?.role_code);
+
+      let shift = null;
+      if (requestedShiftId && canManageAll) {
+        shift = await queryOne(
+          `SELECT * FROM cashier_shifts WHERE id = ? AND business_id = ? AND status = 'open'`,
+          [requestedShiftId, req.businessId]
+        );
+      } else if (branchId) {
+        shift = await queryOne(
+          `SELECT * FROM cashier_shifts
+           WHERE business_id = ? AND branch_id = ? AND user_id = ? AND status = 'open'
+           ORDER BY id DESC LIMIT 1`,
+          [req.businessId, branchId, req.user.id]
+        );
+      }
+      if (!shift) {
+        shift = await queryOne(
+          `SELECT * FROM cashier_shifts
+           WHERE business_id = ? AND user_id = ? AND status = 'open'
+           ORDER BY id DESC LIMIT 1`,
+          [req.businessId, req.user.id]
+        );
+      }
+
+      if (!shift) {
+        return res.status(404).json({ error: 'No active open shift found to close' });
+      }
+
+      const cashSalesRow = await queryOne(
+        `SELECT COALESCE(SUM(p.amount), 0) AS cash_total
+         FROM payments p
+         JOIN sales s ON s.id = p.sale_id
+         WHERE s.business_id = ? AND s.branch_id = ? AND s.cashier_user_id = ?
+           AND s.sale_status NOT IN ('cancelled', 'refunded')
+           AND p.payment_method = 'cash'
+           AND s.created_at >= ?`,
+        [req.businessId, shift.branch_id, shift.user_id, shift.opened_at]
+      );
+      const expectedCash = roundMoney(Number(shift.opening_cash || 0) + Number(cashSalesRow?.cash_total || 0));
+      const rawClosing = req.body.closing_cash ?? req.body.closing_float;
+      const closingCash = rawClosing !== undefined && rawClosing !== '' && rawClosing !== null
+        ? roundMoney(rawClosing)
+        : expectedCash;
+      const closeNotes = String(req.body.notes || '').trim() || shift.notes || null;
+
+      await execute(
+        `UPDATE cashier_shifts
+         SET status = 'closed', closing_cash = ?, expected_cash = ?, notes = ?, closed_at = datetime('now')
+         WHERE id = ? AND business_id = ?`,
+        [closingCash, expectedCash, closeNotes, shift.id, req.businessId]
+      );
+
+      const updated = await queryOne(
+        `SELECT cs.*, u.full_name AS cashier_name, b.name AS branch_name
+         FROM cashier_shifts cs
+         JOIN users u ON u.id = cs.user_id
+         JOIN branches b ON b.id = cs.branch_id
+         WHERE cs.id = ?`,
+        [shift.id]
+      );
+
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      await logAudit({
+        businessId: req.businessId,
+        branchId: shift.branch_id,
+        userId: req.user.id,
+        action: 'shift.closed',
+        entityType: 'cashier_shift',
+        entityId: shift.id,
+        changes: { closing_cash: closingCash, expected_cash: expectedCash },
+      });
+      emitToBusiness(req.businessId, 'shift:updated', {
+        branchId: shift.branch_id,
+        userId: shift.user_id,
+        status: 'closed',
+        shift: updated,
+      });
+
+      res.json({ shift: updated, message: 'Cashier shift closed and reconciled' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 export default router;

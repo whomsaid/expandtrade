@@ -6,6 +6,8 @@ import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { AFRICAN_COUNTRIES, BUSINESS_CATEGORIES, PAYMENT_METHOD_LABELS, RWANDA_PROVINCES, getPaymentMethodLabel } from '../../utils/format.js';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
+import GlobalPhoneInput from '../../components/GlobalPhoneInput.jsx';
+import { getCountryByName } from '../../utils/phone.js';
 
 const STEP_KEYS = ['identity', 'branch', 'finance', 'readiness'];
 
@@ -369,12 +371,14 @@ export default function BusinessOnboardingPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('onboarding.phoneNumber')}</label>
-                <input
+                <label htmlFor="onboarding-biz-phone" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('onboarding.phoneNumber')}</label>
+                <GlobalPhoneInput
+                  id="onboarding-biz-phone"
+                  size="sm"
                   required
                   value={identityForm.phone}
-                  onChange={(e) => setIdentityForm({ ...identityForm, phone: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono"
+                  defaultCountryIso={getCountryByName(identityForm.country)?.iso || 'RW'}
+                  onChange={(e164) => setIdentityForm({ ...identityForm, phone: e164 })}
                 />
                 <label className="flex items-center gap-2 mt-2 text-slate-700 dark:text-slate-300">
                   <input

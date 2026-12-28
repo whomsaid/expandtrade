@@ -12,6 +12,18 @@ const ROUTE_SEO = [
     breadcrumb: [{ name: 'Home', path: '/' }],
   },
   {
+    match: (p) => p === '/products',
+    title: 'BizTrade Africa — Client Product Marketplace',
+    description:
+      'Browse verified products with full product photography, pricing, and live stock availability across African businesses on BizTrade Africa.',
+    indexable: true,
+    schemaType: 'CollectionPage',
+    breadcrumb: [
+      { name: 'Home', path: '/' },
+      { name: 'Products', path: '/products' },
+    ],
+  },
+  {
     match: (p) => p === '/businesses',
     title: 'BizTrade Africa — Verified Business Directory',
     description:
@@ -146,6 +158,36 @@ const ROUTE_SEO = [
     indexable: false,
   },
   {
+    match: (p) => p === '/activate-account',
+    title: 'Activate Account | BizTrade Africa',
+    description: 'Verify your account and set up access to BizTrade Africa.',
+    indexable: false,
+  },
+  {
+    match: (p) => p === '/forgot-password',
+    title: 'Reset Password | BizTrade Africa',
+    description: 'Recover access to your BizTrade Africa account securely.',
+    indexable: false,
+  },
+  {
+    match: (p) => p === '/change-temporary-password',
+    title: 'Update Password | BizTrade Africa',
+    description: 'Replace your temporary password to continue using BizTrade Africa.',
+    indexable: false,
+  },
+  {
+    match: (p) => p === '/complete-profile',
+    title: 'Complete Profile | BizTrade Africa',
+    description: 'Finish setting up your profile details for BizTrade Africa.',
+    indexable: false,
+  },
+  {
+    match: (p) => /^\/jobs\/[^/]+\/apply$/.test(p),
+    title: 'Apply for Job | BizTrade Africa',
+    description: 'Submit your CV and supporting documents for this vacancy on BizTrade Africa.',
+    indexable: false,
+  },
+  {
     match: (p) => p.startsWith('/customer'),
     title: 'Customer Portal | BizTrade Africa',
     description: 'Manage your orders, job applications, receipts, reviews, and profile settings on BizTrade Africa.',
@@ -207,8 +249,14 @@ const ROUTE_SEO = [
   },
   {
     match: (p) => p.startsWith('/app/tasks'),
-    title: 'Tasks & Team Messaging | BizTrade Africa',
-    description: 'Collaborate with branch teams, assign tasks, and track completion.',
+    title: 'Tasks & Announcements | BizTrade Africa',
+    description: 'Assign branch tasks, filter deadlines by date, and publish team announcements.',
+    indexable: false,
+  },
+  {
+    match: (p) => p.startsWith('/app/messages'),
+    title: 'Team Messages & Chat | BizTrade Africa',
+    description: 'Real-time workspace messaging with writing indicators, read receipts, and date filtering.',
     indexable: false,
   },
   {
@@ -252,6 +300,28 @@ function upsertMeta(attrName, attrValue, content) {
     document.head.appendChild(el);
   }
   el.setAttribute('content', content);
+}
+
+function removeMeta(attrName, attrValue) {
+  if (typeof document === 'undefined') return;
+  document.head.querySelectorAll(`meta[${attrName}="${attrValue}"]`).forEach((el) => el.remove());
+}
+
+function normalizePathname(rawPath) {
+  const clean = String(rawPath || '/').split('?')[0].split('#')[0] || '/';
+  if (clean.length > 1 && clean.endsWith('/')) {
+    return clean.replace(/\/+$/, '') || '/';
+  }
+  return clean;
+}
+
+export function truncateMeta(value, maxLen = 160) {
+  const s = String(value || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  const base = lastSpace > maxLen * 0.6 ? cut.slice(0, lastSpace) : cut;
+  return `${base.replace(/[,;:\-–—\s]+$/, '')}…`;
 }
 
 function upsertCanonical(href) {
@@ -416,8 +486,11 @@ function buildDefaultJsonLd(matched, origin, canonicalUrl) {
 export function setDynamicSeo({ title, description, image, imageAlt, type = 'website', structuredData, canonicalPath }) {
   if (typeof document === 'undefined') return;
   const origin = window.location.origin;
-  const resolvedCanonical = canonicalPath ? `${origin}${canonicalPath}` : `${origin}${window.location.pathname}`;
+  const normalizedPath = normalizePathname(canonicalPath || window.location.pathname);
+  const resolvedCanonical = `${origin}${normalizedPath}`;
+  const isDefaultImg = !image || image === '/og-share.jpg' || image.endsWith('/og-share.jpg');
   const resolvedImage = resolveAbsoluteUrl(image || '/og-share.jpg');
+  const resolvedAlt = imageAlt || title || 'BizTrade Africa';
 
   if (title) {
     document.title = title;
@@ -432,8 +505,18 @@ export function setDynamicSeo({ title, description, image, imageAlt, type = 'web
   upsertMeta('property', 'og:type', type);
   upsertMeta('property', 'og:url', resolvedCanonical);
   upsertMeta('property', 'og:image', resolvedImage);
-  upsertMeta('property', 'og:image:alt', imageAlt || title || 'BizTrade Africa');
+  upsertMeta('property', 'og:image:alt', resolvedAlt);
+  if (isDefaultImg) {
+    upsertMeta('property', 'og:image:type', 'image/jpeg');
+    upsertMeta('property', 'og:image:width', '1200');
+    upsertMeta('property', 'og:image:height', '670');
+  } else {
+    removeMeta('property', 'og:image:type');
+    removeMeta('property', 'og:image:width');
+    removeMeta('property', 'og:image:height');
+  }
   upsertMeta('name', 'twitter:image', resolvedImage);
+  upsertMeta('name', 'twitter:image:alt', resolvedAlt);
   upsertCanonical(resolvedCanonical);
 
   if (structuredData) {
@@ -474,19 +557,27 @@ export default function RouteSeoManager() {
   }, [i18n.language]);
 
   useEffect(() => {
-    const matched = ROUTE_SEO.find((r) => r.match(location.pathname)) || ROUTE_SEO[0];
+    const cleanPath = normalizePathname(location.pathname);
+    const matched = ROUTE_SEO.find((r) => r.match(cleanPath)) || ROUTE_SEO[0];
     const origin = window.location.origin;
-    const canonicalUrl = `${origin}${location.pathname}`;
+    const canonicalUrl = `${origin}${cleanPath}`;
 
     setDynamicSeo({
       title: matched.title,
       description: matched.description,
       image: '/og-share.jpg',
       imageAlt: 'BizTrade Africa commerce and multi-branch business management platform',
+      canonicalPath: cleanPath,
       structuredData: matched.indexable ? buildDefaultJsonLd(matched, origin, canonicalUrl) : null,
     });
-    upsertMeta('name', 'robots', matched.indexable ? 'index, follow' : 'noindex, nofollow');
-    recordRecentRoute(location.pathname);
+    upsertMeta(
+      'name',
+      'robots',
+      matched.indexable
+        ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+        : 'noindex, nofollow'
+    );
+    recordRecentRoute(cleanPath);
 
     let scrollTimer;
     if (location.hash) {

@@ -10,6 +10,7 @@ import {
   Boxes,
   Briefcase,
   Building2,
+  CheckSquare,
   ChevronRight,
   ClipboardList,
   CreditCard,
@@ -18,6 +19,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Package,
   Receipt,
   Search,
@@ -104,6 +106,16 @@ export default function AppLayout() {
     };
   }, [notifOpen, sidebarOpen]);
 
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [sidebarOpen]);
+
   const navItems = useMemo(
     () => [
       { to: '/app/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, perm: 'dashboard.view', group: 'operations' },
@@ -124,7 +136,8 @@ export default function AppLayout() {
       { to: '/app/recruitment', label: t('nav.recruitment'), icon: Briefcase, perm: 'recruitment.view', group: 'growth' },
       { to: '/app/branches', label: t('nav.branches'), icon: GitBranch, perm: 'branches.view', group: 'growth' },
       { to: '/app/ads', label: t('nav.ads'), icon: Video, perm: 'ads.view', group: 'growth' },
-      { to: '/app/tasks', label: t('nav.tasks'), icon: ClipboardList, perm: 'tasks.view', group: 'growth' },
+      { to: '/app/tasks', label: t('nav.tasks'), icon: CheckSquare, perm: 'tasks.view', group: 'growth' },
+      { to: '/app/messages', label: t('nav.messages'), icon: MessageSquare, perm: null, requiresMember: true, group: 'growth' },
       { to: '/app/reports', label: t('nav.reports'), icon: FileSpreadsheet, perm: 'reports.view', group: 'growth' },
       { to: '/app/ai', label: t('nav.ai'), icon: Bot, perm: 'ai.use', group: 'growth' },
 
@@ -213,7 +226,7 @@ export default function AppLayout() {
   );
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-dvh flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <a
         href="#workspace-main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:bg-[#0B192C] focus:text-white focus:rounded-lg"
@@ -231,7 +244,10 @@ export default function AppLayout() {
 
       {/* Left Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#0B192C] text-slate-200 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 no-print ${
+        role={sidebarOpen ? 'dialog' : undefined}
+        aria-modal={sidebarOpen ? 'true' : undefined}
+        aria-label={t('nav.primaryNav')}
+        className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] h-[100dvh] lg:h-auto bg-[#0B192C] text-slate-200 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 safe-pt safe-pb no-print ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -375,7 +391,7 @@ export default function AppLayout() {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 lg:px-6 py-3 flex items-center justify-between gap-2 sm:gap-4 no-print">
+        <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 lg:px-6 py-2.5 sm:py-3 safe-pt flex items-center justify-between gap-2 sm:gap-4 no-print">
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
@@ -394,7 +410,7 @@ export default function AppLayout() {
                   aria-label={t('nav.switchBusiness')}
                   value={activeBusinessId || ''}
                   onChange={(e) => switchBusiness(e.target.value)}
-                  className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 sm:px-2.5 py-1.5 min-w-0 max-w-[125px] sm:max-w-[200px] truncate"
+                  className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 sm:px-2.5 py-1.5 min-w-0 max-w-[140px] xs:max-w-[175px] sm:max-w-[200px] truncate"
                 >
                   {memberships.map((m) => (
                     <option key={m.business_id} value={m.business_id}>
@@ -405,13 +421,13 @@ export default function AppLayout() {
               </div>
             )}
 
-            {/* Branch Selector */}
+            {/* Branch Selector (desktop/tablet inline; mobile rendered below header) */}
             {workspace?.branches?.length > 0 && (
               <select
                 aria-label={t('nav.selectBranch')}
                 value={activeBranchId || ''}
                 onChange={(e) => switchBranch(e.target.value)}
-                className="text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 sm:px-2.5 py-1.5 min-w-0 max-w-[95px] sm:max-w-[160px] truncate"
+                className="hidden sm:block text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 sm:px-2.5 py-1.5 min-w-0 max-w-[135px] md:max-w-[160px] truncate"
               >
                 {workspace.branches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -423,7 +439,7 @@ export default function AppLayout() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <GlobalSearchBar className="w-32 sm:w-48 md:w-60 lg:w-64" />
+            <GlobalSearchBar className="hidden sm:block sm:w-44 md:w-56 lg:w-64" />
             <div className="hidden sm:flex items-center gap-2">
               <LanguageSelector compact />
               <ThemeSelector compact />
@@ -447,7 +463,7 @@ export default function AppLayout() {
               </button>
 
               {notifOpen && (
-                <div className="animate-slide-down absolute right-0 mt-2 w-[calc(100vw-1.5rem)] max-w-sm sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg overflow-hidden z-50">
+                <div className="animate-slide-down fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 max-h-[75dvh] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg overflow-hidden z-50">
                   <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/70">
                     <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{t('nav.notifications')}</span>
                     <button
@@ -518,16 +534,34 @@ export default function AppLayout() {
               type="button"
               onClick={() => setLogoutConfirmOpen(true)}
               aria-label={t('nav.signOut')}
-              className="btn-auth-logout-live inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-lg border border-amber-600/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="btn-auth-logout-live inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-lg border border-amber-600/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 auth-btn-icon shrink-0" aria-hidden="true" />
-              <span>{t('nav.signOut')}</span>
+              <span className="hidden sm:inline">{t('nav.signOut')}</span>
             </button>
           </div>
         </header>
 
         {/* Main Viewport */}
-        <main id="workspace-main" className="flex-1 p-3 sm:p-4 lg:p-6 pb-16 lg:pb-6 max-w-[1440px] w-full mx-auto min-w-0">
+        <main id="workspace-main" tabIndex={-1} className="flex-1 p-3 sm:p-4 lg:p-6 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-6 max-w-[1600px] w-full mx-auto min-w-0 focus:outline-none">
+          {/* Compact mobile-only search & branch selector row */}
+          <div className="sm:hidden mb-3 flex items-center gap-2 no-print">
+            <GlobalSearchBar align="left" className="flex-1 min-w-0" />
+            {workspace?.branches?.length > 0 && (
+              <select
+                aria-label={t('nav.selectBranch')}
+                value={activeBranchId || ''}
+                onChange={(e) => switchBranch(e.target.value)}
+                className="text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 min-w-0 max-w-[42vw] truncate shrink-0"
+              >
+                {workspace.branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
           {/* Breadcrumb + Quick Cross-Navigation Strip */}
           {(() => {
             const activeItem =
@@ -625,10 +659,10 @@ export default function AppLayout() {
         </main>
       </div>
 
-      {/* Compact Mobile Bottom Quick-Nav Bar (<= 52px height) */}
+      {/* Compact Mobile Bottom Quick-Nav Bar */}
       <nav
         aria-label={t('nav.mobileNav')}
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-13 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-1 no-print"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 min-h-[56px] pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-1 no-print"
       >
         {mobileQuickLinks.map((item) => {
           const Icon = item.icon;

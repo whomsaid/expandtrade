@@ -139,24 +139,53 @@ router.post(
   }
 );
 
-// Products list with branch stock, pagination, search & filters
+// Products list with branch stock, pagination, search, stock_filter & summary counts
 router.get('/products', authenticate, requireBusiness, requirePermission('products.view'), async (req, res, next) => {
   try {
-    const { search = '', category_id = '', status = '', page = 1, limit = 50 } = req.query;
-    const offset = (Math.max(1, Number(page)) - 1) * Math.min(200, Number(limit));
-    const params = [req.branchId || 0, req.businessId];
+    const {
+      search = '',
+      category_id = '',
+      status = '',
+      stock_filter = '',
+      in_stock_only = '',
+      include_archived = '',
+      page = 1,
+      limit = 50,
+    } = req.query;
+    const safeLimit = Math.min(200, Math.max(1, Number(limit) || 50));
+    const safePage = Math.max(1, Number(page) || 1);
+    const offset = (safePage - 1) * safeLimit;
+    const branchId = req.branchId || 0;
+    const params = [branchId, req.businessId];
 
     let where = 'WHERE p.business_id = ?';
-    if (status) {
+    if (status === 'archived') {
+      where += " AND p.status = 'archived'";
+    } else if (status) {
       where += ' AND p.status = ?';
       params.push(status);
-    } else {
+    } else if (include_archived !== '1' && include_archived !== 'true') {
       where += " AND p.status != 'archived'";
     }
+
     if (category_id) {
       where += ' AND p.category_id = ?';
       params.push(Number(category_id));
     }
+
+    const effectiveStockFilter =
+      in_stock_only === '1' || in_stock_only === 'true'
+        ? 'in_stock'
+        : String(stock_filter || '').trim().toLowerCase();
+
+    if (effectiveStockFilter === 'in_stock') {
+      where += ' AND COALESCE(i.quantity, 0) > 0';
+    } else if (effectiveStockFilter === 'low_stock') {
+      where += ' AND COALESCE(i.quantity, 0) > 0 AND COALESCE(i.quantity, 0) <= p.min_stock';
+    } else if (effectiveStockFilter === 'sold_out') {
+      where += ' AND COALESCE(i.quantity, 0) <= 0';
+    }
+
     const searchTerm = String(search || '').trim();
     if (searchTerm) {
       where += ' AND (p.name LIKE ? OR p.sku LIKE ? OR p.barcode LIKE ?)';
@@ -164,30 +193,53 @@ router.get('/products', authenticate, requireBusiness, requirePermission('produc
       params.push(term, term, term);
     }
 
-    const products = await query(
-      `SELECT p.*, c.name AS category_name, s.name AS supplier_name,
-              COALESCE(i.quantity, 0) AS quantity
-       FROM products p
-       LEFT JOIN categories c ON c.id = p.category_id
-       LEFT JOIN suppliers s ON s.id = p.supplier_id
-       LEFT JOIN inventory i ON i.product_id = p.id AND i.branch_id = ?
-       ${where}
-       ORDER BY p.id DESC
-       LIMIT ? OFFSET ?`,
-      [...params, Math.min(200, Number(limit)), offset]
-    );
-
-    const countRow = await queryOne(
-      `SELECT COUNT(*) AS total FROM products p ${where}`,
-      params.slice(1)
-    );
+    const [products, countRow, summaryRow] = await Promise.all([
+      query(
+        `SELECT p.*, c.name AS category_name, s.name AS supplier_name,
+                COALESCE(i.quantity, 0) AS quantity
+         FROM products p
+         LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN suppliers s ON s.id = p.supplier_id
+         LEFT JOIN inventory i ON i.product_id = p.id AND i.branch_id = ?
+         ${where}
+         ORDER BY p.id DESC
+         LIMIT ? OFFSET ?`,
+        [...params, safeLimit, offset]
+      ),
+      queryOne(
+        `SELECT COUNT(*) AS total
+         FROM products p
+         LEFT JOIN inventory i ON i.product_id = p.id AND i.branch_id = ?
+         ${where}`,
+        params
+      ),
+      queryOne(
+        `SELECT
+           SUM(CASE WHEN p.status != 'archived' THEN 1 ELSE 0 END) AS all_active,
+           SUM(CASE WHEN p.status = 'active' AND COALESCE(i.quantity, 0) > 0 THEN 1 ELSE 0 END) AS in_stock,
+           SUM(CASE WHEN p.status = 'active' AND COALESCE(i.quantity, 0) > 0 AND COALESCE(i.quantity, 0) <= p.min_stock THEN 1 ELSE 0 END) AS low_stock,
+           SUM(CASE WHEN p.status = 'active' AND COALESCE(i.quantity, 0) <= 0 THEN 1 ELSE 0 END) AS sold_out,
+           SUM(CASE WHEN p.status = 'archived' THEN 1 ELSE 0 END) AS archived
+         FROM products p
+         LEFT JOIN inventory i ON i.product_id = p.id AND i.branch_id = ?
+         WHERE p.business_id = ?`,
+        [branchId, req.businessId]
+      ),
+    ]);
 
     const enriched = await attachProductImages(products);
     res.json({
       products: enriched,
       total: Number(countRow?.total || 0),
-      page: Number(page),
-      limit: Number(limit),
+      page: safePage,
+      limit: safeLimit,
+      counts: {
+        all_active: Number(summaryRow?.all_active || 0),
+        in_stock: Number(summaryRow?.in_stock || 0),
+        low_stock: Number(summaryRow?.low_stock || 0),
+        sold_out: Number(summaryRow?.sold_out || 0),
+        archived: Number(summaryRow?.archived || 0),
+      },
     });
   } catch (err) {
     next(err);
@@ -453,6 +505,9 @@ router.post(
         changes: { imported: importedIds.length, skipped: checked.summary.invalid },
       });
       invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { action: 'bulk_import', count: importedIds.length });
 
       res.status(201).json({
         message: `${importedIds.length} product(s) imported successfully.`,
@@ -563,6 +618,9 @@ router.post(
       });
 
       invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { product_id: productId, action: 'created' });
       const created = await queryOne('SELECT * FROM products WHERE id = ?', [productId]);
       const [enriched] = await attachProductImages([created]);
       res.status(201).json({ product: enriched });
@@ -665,6 +723,9 @@ router.put(
       });
 
       invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { product_id: req.params.id, action: 'updated' });
 
       await logAudit({
         businessId: req.businessId,
@@ -728,6 +789,9 @@ router.post(
       });
 
       invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { product_id: product.id, action: 'images_added' });
       const updated = await queryOne('SELECT * FROM products WHERE id = ?', [product.id]);
       const [enriched] = await attachProductImages([updated]);
       res.status(201).json({ product: enriched });
@@ -761,6 +825,9 @@ router.patch(
       });
 
       invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { product_id: req.params.id, action: 'image_primary' });
       const updated = await queryOne('SELECT * FROM products WHERE id = ?', [req.params.id]);
       const [enriched] = await attachProductImages([updated]);
       res.json({ product: enriched });
@@ -802,6 +869,9 @@ router.delete(
 
       removeUploadedFile(img.image_url);
       invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { product_id: req.params.id, action: 'image_deleted' });
       const updated = await queryOne('SELECT * FROM products WHERE id = ?', [req.params.id]);
       const [enriched] = await attachProductImages([updated]);
       res.json({ product: enriched });
@@ -827,8 +897,130 @@ router.delete(
         req.params.id,
         req.businessId,
       ]);
+      invalidatePrefix(`dashboard:${req.businessId}:`);
       invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { product_id: req.params.id });
       res.json({ message: 'Product archived' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.patch(
+  '/products/:id/restore',
+  authenticate,
+  requireBusiness,
+  requirePermission('products.update'),
+  async (req, res, next) => {
+    try {
+      const existing = await queryOne('SELECT id, name FROM products WHERE id = ? AND business_id = ?', [
+        req.params.id,
+        req.businessId,
+      ]);
+      if (!existing) return res.status(404).json({ error: 'Product not found' });
+      await execute(`UPDATE products SET status = 'active', updated_at = datetime('now') WHERE id = ? AND business_id = ?`, [
+        req.params.id,
+        req.businessId,
+      ]);
+      await logAudit({
+        businessId: req.businessId,
+        branchId: req.branchId,
+        userId: req.user.id,
+        action: 'product.restored',
+        entityType: 'product',
+        entityId: req.params.id,
+      });
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { product_id: req.params.id });
+      res.json({ message: `${existing.name} restored to active catalog` });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/products/:id/restock',
+  authenticate,
+  requireBusiness,
+  requirePermission('inventory.manage'),
+  [body('quantity').isInt({ min: 1 }).withMessage('Restock quantity must be at least 1')],
+  validateRequest,
+  async (req, res, next) => {
+    try {
+      const qty = parseInt(req.body.quantity, 10);
+      const reason = String(req.body.reason || 'Quick restock').trim() || 'Quick restock';
+      const targetBranchId = Number(req.body.branch_id || req.branchId || 0);
+      if (!targetBranchId) return res.status(400).json({ error: 'Active branch required to restock' });
+
+      const outcome = await transaction(async (tx) => {
+        const product = await tx.queryOne('SELECT id, name, status FROM products WHERE id = ? AND business_id = ?', [
+          req.params.id,
+          req.businessId,
+        ]);
+        if (!product) throw Object.assign(new Error('Product not found'), { statusCode: 404 });
+
+        const branch = await tx.queryOne('SELECT id FROM branches WHERE id = ? AND business_id = ?', [
+          targetBranchId,
+          req.businessId,
+        ]);
+        if (!branch) throw Object.assign(new Error('Branch not found'), { statusCode: 404 });
+
+        const inv = await tx.queryOne(
+          'SELECT id, quantity FROM inventory WHERE business_id = ? AND branch_id = ? AND product_id = ?',
+          [req.businessId, targetBranchId, product.id]
+        );
+        const prevQty = inv ? Number(inv.quantity) : 0;
+        const newQty = prevQty + qty;
+        if (inv) {
+          await tx.execute(`UPDATE inventory SET quantity = ?, updated_at = datetime('now') WHERE id = ?`, [newQty, inv.id]);
+        } else {
+          await tx.execute(
+            'INSERT INTO inventory (business_id, branch_id, product_id, quantity) VALUES (?, ?, ?, ?)',
+            [req.businessId, targetBranchId, product.id, newQty]
+          );
+        }
+        if (product.status !== 'active') {
+          await tx.execute(`UPDATE products SET status = 'active', updated_at = datetime('now') WHERE id = ?`, [product.id]);
+        }
+        await tx.execute(
+          `INSERT INTO stock_movements (business_id, branch_id, product_id, movement_type, quantity_change, previous_quantity, new_quantity, reason, user_id)
+           VALUES (?, ?, ?, 'adjustment_add', ?, ?, ?, ?, ?)`,
+          [req.businessId, targetBranchId, product.id, qty, prevQty, newQty, reason, req.user.id]
+        );
+        return { productName: product.name, prevQty, newQty };
+      });
+
+      await logAudit({
+        businessId: req.businessId,
+        branchId: targetBranchId,
+        userId: req.user.id,
+        action: 'product.restocked',
+        entityType: 'product',
+        entityId: req.params.id,
+        changes: { quantity: qty, reason, prevQty: outcome.prevQty, newQty: outcome.newQty },
+      });
+
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', {
+        product_id: Number(req.params.id),
+        branch_id: targetBranchId,
+        quantity: outcome.newQty,
+      });
+
+      res.json({
+        message: `${outcome.productName} restocked (+${qty}). Now ${outcome.newQty} available.`,
+        ...outcome,
+      });
     } catch (err) {
       next(err);
     }
@@ -945,6 +1137,10 @@ router.post(
         );
       }
 
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
       emitToBusiness(req.businessId, 'inventory:updated', { product_id, branch_id: req.branchId, quantity: result.newQty });
       await logAudit({
         businessId: req.businessId,
@@ -1047,6 +1243,10 @@ router.post(
         );
       });
 
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:storefront:');
       emitToBusiness(req.businessId, 'inventory:updated', { product_id });
       res.status(201).json({ message: 'Stock transferred between branches', reference_number: transferRef });
     } catch (err) {

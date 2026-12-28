@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GitBranch, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { api } from '../../services/api.js';
+import { api, invalidateApiCache } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatMoney, RWANDA_PROVINCES } from '../../utils/format.js';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
+import BranchOverview from '../../components/BranchOverview.jsx';
 import { useExpandableList } from '../../utils/listOrder.js';
+
+const BRANCH_SOCKET_EVENTS = ['sale:created', 'sale:updated', 'sale:refunded', 'inventory:updated', 'shift:updated'];
 
 export default function BranchesPage() {
   const { t } = useTranslation();
-  const { activeBusinessId, workspace, loadWorkspace, hasPermission } = useAuth();
+  const { activeBusinessId, workspace, loadWorkspace, hasPermission, socket } = useAuth();
   const [branches, setBranches] = useState([]);
+  const [overview, setOverview] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ name: '', code: '', province: 'Kigali City', district: '', address: '', phone: '+250' });
   const [error, setError] = useState('');
@@ -28,8 +32,14 @@ export default function BranchesPage() {
     }
     setLoading(true);
     try {
-      const { data } = await api.get('/branches', signal ? { signal } : undefined);
-      setBranches(data.branches || []);
+      const reqCfg = signal instanceof AbortSignal ? { signal } : {};
+      invalidateApiCache('/branches/overview');
+      const [brRes, ovRes] = await Promise.all([
+        api.get('/branches', reqCfg),
+        api.get('/branches/overview', reqCfg),
+      ]);
+      setBranches(brRes.data.branches || []);
+      setOverview(ovRes.data || null);
       setError('');
     } catch (err) {
       if (!err?.isCanceled) setError(err.message);
@@ -45,6 +55,17 @@ export default function BranchesPage() {
     loadBranches(controller.signal);
     return () => controller.abort();
   }, [loadBranches]);
+
+  useEffect(() => {
+    if (!socket || !activeBusinessId) return undefined;
+    const handleLive = () => {
+      loadBranches();
+    };
+    BRANCH_SOCKET_EVENTS.forEach((evt) => socket.on(evt, handleLive));
+    return () => {
+      BRANCH_SOCKET_EVENTS.forEach((evt) => socket.off(evt, handleLive));
+    };
+  }, [socket, activeBusinessId, loadBranches]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -81,6 +102,13 @@ export default function BranchesPage() {
 
       {error && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">{error}</div>}
 
+      <BranchOverview
+        branchOverview={overview}
+        currency={currency}
+        loading={loading && !overview}
+        onRefresh={() => loadBranches()}
+      />
+
       {loading && branches.length === 0 ? (
         <DataSkeleton variant="cards" count={3} columns={3} />
       ) : (
@@ -96,7 +124,7 @@ export default function BranchesPage() {
                 </div>
                 <GitBranch className="w-4 h-4 text-slate-400 dark:text-slate-500" />
               </div>
-              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+              <div className="grid grid-cols-1 xs:grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
                 <div>
                   <div className="text-slate-500 dark:text-slate-400">{t('branches.totalSales')}</div>
                   <div className="font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">{formatMoney(b.total_sales, currency)}</div>
@@ -128,15 +156,15 @@ export default function BranchesPage() {
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-scale-in">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in">
             <h2 className="text-base font-bold text-[#0B192C] dark:text-slate-100">{t('branches.modalTitle')}</h2>
             {modalError && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">{modalError}</div>}
             <form onSubmit={handleCreate} className="space-y-3 text-xs">
-              <div className="grid grid-cols-3 gap-2">
-                <input required placeholder={t('branches.namePlaceholder')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="col-span-2 px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input required placeholder={t('branches.namePlaceholder')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="sm:col-span-2 px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
                 <input required placeholder={t('branches.codePlaceholder')} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono uppercase placeholder:text-slate-400 dark:placeholder:text-slate-500" />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <select value={form.province} onChange={(e) => setForm({ ...form, province: e.target.value })} className="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                   {RWANDA_PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>

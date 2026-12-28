@@ -41,6 +41,7 @@ const clientTelemetry = {
   dedupSaved: 0,
   networkRequests: 0,
   latenciesMs: [],
+  lastFailedRequestId: null,
 };
 
 function recordClientLatency(ms) {
@@ -69,6 +70,7 @@ export function getClientTelemetry() {
     networkRequests: clientTelemetry.networkRequests,
     avgRoundTripMs,
     lastRoundTripMs,
+    lastFailedRequestId: clientTelemetry.lastFailedRequestId,
   };
 }
 
@@ -78,26 +80,45 @@ export function resetClientTelemetry() {
   clientTelemetry.dedupSaved = 0;
   clientTelemetry.networkRequests = 0;
   clientTelemetry.latenciesMs = [];
+  clientTelemetry.lastFailedRequestId = null;
 }
 
-export async function cachedGet(url, { params, ttlMs = 60000 } = {}) {
-  const bizKey = workspaceContext.businessId || localStorage.getItem('biztrade_business_id') || '';
-  const key = `${bizKey}:${url}:${params ? JSON.stringify(params) : ''}`;
-  const existing = clientResponseCache.get(key);
-  if (existing && existing.expiresAt > Date.now()) {
-    clientTelemetry.cacheHits += 1;
-    return existing.data;
+export function clearExpiredClientCache() {
+  const now = Date.now();
+  let removed = 0;
+  for (const [key, entry] of clientResponseCache.entries()) {
+    if (!entry || entry.staleUntil <= now) {
+      clientResponseCache.delete(key);
+      removed += 1;
+    }
   }
+  return removed;
+}
+
+const MAX_CLIENT_CACHE_ENTRIES = 250;
+
+function setBoundedClientCache(key, entry) {
+  if (clientResponseCache.has(key)) {
+    clientResponseCache.delete(key);
+  } else if (clientResponseCache.size >= MAX_CLIENT_CACHE_ENTRIES) {
+    const oldestKey = clientResponseCache.keys().next().value;
+    if (oldestKey !== undefined) clientResponseCache.delete(oldestKey);
+  }
+  clientResponseCache.set(key, entry);
+}
+
+function fetchAndCache(url, params, key, ttlMs) {
   if (inFlightGets.has(key)) {
     clientTelemetry.dedupSaved += 1;
     return inFlightGets.get(key);
   }
-  clientTelemetry.cacheMisses += 1;
   const promise = api
     .get(url, params ? { params } : undefined)
     .then(({ data }) => {
-      clientResponseCache.set(key, {
-        expiresAt: Date.now() + ttlMs,
+      const now = Date.now();
+      setBoundedClientCache(key, {
+        expiresAt: now + ttlMs,
+        staleUntil: now + ttlMs * 3,
         data,
       });
       return data;
@@ -107,6 +128,35 @@ export async function cachedGet(url, { params, ttlMs = 60000 } = {}) {
     });
   inFlightGets.set(key, promise);
   return promise;
+}
+
+export async function cachedGet(url, { params, ttlMs = 60000, staleWhileRevalidate = true } = {}) {
+  const bizKey = workspaceContext.businessId || localStorage.getItem('biztrade_business_id') || '';
+  const key = `${bizKey}:${url}:${params ? JSON.stringify(params) : ''}`;
+  const now = Date.now();
+  const existing = clientResponseCache.get(key);
+  if (existing && existing.expiresAt > now) {
+    clientTelemetry.cacheHits += 1;
+    return existing.data;
+  }
+  if (staleWhileRevalidate && existing && existing.staleUntil > now) {
+    clientTelemetry.cacheHits += 1;
+    if (!inFlightGets.has(key)) {
+      void fetchAndCache(url, params, key, ttlMs).catch(() => {});
+    }
+    return existing.data;
+  }
+  clientTelemetry.cacheMisses += 1;
+  return fetchAndCache(url, params, key, ttlMs);
+}
+
+export function prefetchGet(url, { params, ttlMs = 60000 } = {}) {
+  if (typeof navigator !== 'undefined' && navigator.connection?.saveData) return;
+  const bizKey = workspaceContext.businessId || localStorage.getItem('biztrade_business_id') || '';
+  const key = `${bizKey}:${url}:${params ? JSON.stringify(params) : ''}`;
+  const existing = clientResponseCache.get(key);
+  if ((existing && existing.expiresAt > Date.now()) || inFlightGets.has(key)) return;
+  void fetchAndCache(url, params, key, ttlMs).catch(() => {});
 }
 
 export function invalidateApiCache(prefix = '') {
@@ -251,6 +301,14 @@ api.interceptors.response.use(
       }
     }
 
+    const requestId =
+      error.response?.headers?.['x-request-id'] ||
+      error.response?.data?.requestId ||
+      null;
+    if (requestId && status >= 500) {
+      clientTelemetry.lastFailedRequestId = requestId;
+    }
+
     const backendMsg = error.response?.data?.error;
     const message = sanitizeFriendlyError(backendMsg || error.message, status, Boolean(backendMsg), {
       isTimeout,
@@ -260,6 +318,7 @@ api.interceptors.response.use(
     err.status = status;
     err.code = error.response?.data?.code || error.code;
     err.data = error.response?.data || null;
+    err.requestId = requestId;
     err.isTimeout = isTimeout;
     err.isNetwork = isNetwork;
     return Promise.reject(err);

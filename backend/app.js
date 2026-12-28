@@ -8,8 +8,9 @@ import { env } from './config/env.js';
 import { getDialect, query, queryOne } from './config/db.js';
 import { ensureSeededOnce } from './config/rbac.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { requestContextMiddleware } from './middleware/requestContext.js';
 import { httpCompressionMiddleware } from './middleware/compression.js';
-import { getCached, setCached } from './services/cacheService.js';
+import { getCacheStats, getOrCompute } from './services/cacheService.js';
 import authRoutes from './routes/authRoutes.js';
 import businessRoutes from './routes/businessRoutes.js';
 import catalogRoutes from './routes/catalogRoutes.js';
@@ -51,6 +52,7 @@ export function createBackendApp() {
     });
   }
 
+  app.use(requestContextMiddleware);
   app.use(httpCompressionMiddleware);
   app.use(
     helmet({
@@ -94,6 +96,26 @@ export function createBackendApp() {
     return `${proto}://${host}`.replace(/\/$/, '');
   }
 
+  function toIsoDate(raw) {
+    if (!raw) return '';
+    if (raw instanceof Date) {
+      return Number.isNaN(raw.getTime()) ? '' : raw.toISOString().slice(0, 10);
+    }
+    const s = String(raw).trim();
+    const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (isoMatch) return isoMatch[1];
+    const parsed = new Date(s);
+    return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+  }
+
+  function toAbsoluteAssetUrl(origin, urlOrPath) {
+    if (!urlOrPath) return '';
+    const s = String(urlOrPath).trim();
+    if (!s || s.startsWith('data:')) return '';
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    return `${origin}${s.startsWith('/') ? '' : '/'}${s}`;
+  }
+
   // Search Engine Optimization: robots.txt & dynamic sitemap.xml
   app.get('/robots.txt', (req, res) => {
     const origin = resolvePublicOrigin(req);
@@ -103,6 +125,7 @@ export function createBackendApp() {
       [
         'User-agent: *',
         'Allow: /',
+        'Allow: /products',
         'Allow: /businesses',
         'Allow: /jobs',
         'Allow: /features',
@@ -112,7 +135,9 @@ export function createBackendApp() {
         'Allow: /track-order',
         'Allow: /terms',
         'Allow: /privacy',
-        'Disallow: /app/',
+        'Allow: /og-share.jpg',
+        'Allow: /favicon.svg',
+        'Disallow: /app',
         'Disallow: /api/',
         'Disallow: /customer',
         'Disallow: /login',
@@ -121,6 +146,7 @@ export function createBackendApp() {
         'Disallow: /forgot-password',
         'Disallow: /change-temporary-password',
         'Disallow: /complete-profile',
+        'Disallow: /jobs/*/apply',
         `Sitemap: ${origin}/sitemap.xml`,
       ].join('\n')
     );
@@ -151,58 +177,82 @@ export function createBackendApp() {
     try {
       const origin = resolvePublicOrigin(req);
       const cacheKey = `seo:sitemap:${origin}`;
-      const cached = getCached(cacheKey);
-      if (cached) {
-        res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-        res.setHeader('Cache-Control', 'public, max-age=120');
-        return res.send(cached);
-      }
+      const xml = await getOrCompute(cacheKey, 60_000, async () => {
+        const [businesses, jobs, featuredProducts] = await Promise.all([
+          query(
+            `SELECT name, slug, logo_url, updated_at FROM businesses
+             WHERE status = 'active' AND is_public_listed = 1 AND deleted_at IS NULL
+             ORDER BY id DESC LIMIT 500`
+          ),
+          query(
+            `SELECT v.id, v.updated_at FROM job_vacancies v
+             JOIN businesses b ON b.id = v.business_id
+             WHERE v.status = 'published' AND b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL
+             ORDER BY v.id DESC LIMIT 500`
+          ),
+          query(
+            `SELECT p.name, p.image_url FROM products p
+             JOIN businesses b ON b.id = p.business_id
+             WHERE p.status = 'active' AND b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL
+               AND p.image_url IS NOT NULL AND p.image_url != ''
+             ORDER BY p.id DESC LIMIT 20`
+          ).catch(() => []),
+        ]);
 
-      const [businesses, jobs] = await Promise.all([
-        query(
-          `SELECT slug, updated_at FROM businesses
-           WHERE status = 'active' AND is_public_listed = 1 AND deleted_at IS NULL
-           ORDER BY id DESC LIMIT 500`
-        ),
-        query(
-          `SELECT v.id, v.updated_at FROM job_vacancies v
-           JOIN businesses b ON b.id = v.business_id
-           WHERE v.status = 'published' AND b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL
-           ORDER BY v.id DESC LIMIT 500`
-        ),
-      ]);
+        const today = new Date().toISOString().slice(0, 10);
+        const productImagesXml = featuredProducts
+          .map((p) => {
+            const imgUrl = toAbsoluteAssetUrl(origin, p.image_url);
+            if (!imgUrl) return '';
+            return `<image:image><image:loc>${escapeXml(imgUrl)}</image:loc><image:title>${escapeXml(p.name)}</image:title></image:image>`;
+          })
+          .filter(Boolean)
+          .join('');
 
-      const today = new Date().toISOString().slice(0, 10);
-      const staticPaths = [
-        { loc: '/', changefreq: 'daily', priority: '1.0', lastmod: today },
-        { loc: '/businesses', changefreq: 'daily', priority: '0.9', lastmod: today },
-        { loc: '/jobs', changefreq: 'daily', priority: '0.9', lastmod: today },
-        { loc: '/features', changefreq: 'weekly', priority: '0.8', lastmod: today },
-        { loc: '/pricing', changefreq: 'weekly', priority: '0.8', lastmod: today },
-        { loc: '/about', changefreq: 'monthly', priority: '0.7', lastmod: today },
-        { loc: '/contact', changefreq: 'monthly', priority: '0.7', lastmod: today },
-        { loc: '/track-order', changefreq: 'weekly', priority: '0.6', lastmod: today },
-        { loc: '/privacy', changefreq: 'yearly', priority: '0.4', lastmod: today },
-        { loc: '/terms', changefreq: 'yearly', priority: '0.4', lastmod: today },
-      ];
+        const staticPaths = [
+          {
+            loc: '/',
+            changefreq: 'daily',
+            priority: '1.0',
+            lastmod: today,
+            imagesXml: `<image:image><image:loc>${escapeXml(`${origin}/og-share.jpg`)}</image:loc><image:title>BizTrade Africa — Business POS, Inventory &amp; Commerce</image:title></image:image>`,
+          },
+          { loc: '/products', changefreq: 'daily', priority: '0.9', lastmod: today, imagesXml: productImagesXml },
+          { loc: '/businesses', changefreq: 'daily', priority: '0.9', lastmod: today },
+          { loc: '/jobs', changefreq: 'daily', priority: '0.9', lastmod: today },
+          { loc: '/features', changefreq: 'weekly', priority: '0.8', lastmod: today },
+          { loc: '/pricing', changefreq: 'weekly', priority: '0.8', lastmod: today },
+          { loc: '/about', changefreq: 'monthly', priority: '0.7', lastmod: today },
+          { loc: '/contact', changefreq: 'monthly', priority: '0.7', lastmod: today },
+          { loc: '/track-order', changefreq: 'weekly', priority: '0.6', lastmod: today },
+          { loc: '/privacy', changefreq: 'yearly', priority: '0.4', lastmod: today },
+          { loc: '/terms', changefreq: 'yearly', priority: '0.4', lastmod: today },
+        ];
 
-      const urls = [
-        ...staticPaths.map(
-          (item) =>
-            `  <url><loc>${escapeXml(`${origin}${item.loc}`)}</loc><lastmod>${item.lastmod}</lastmod><changefreq>${item.changefreq}</changefreq><priority>${item.priority}</priority></url>`
-        ),
-        ...businesses.map((b) => {
-          const lastmod = b.updated_at ? `<lastmod>${escapeXml(String(b.updated_at).slice(0, 10))}</lastmod>` : '';
-          return `  <url><loc>${escapeXml(`${origin}/businesses/${b.slug}`)}</loc>${lastmod}<changefreq>daily</changefreq><priority>0.8</priority></url>`;
-        }),
-        ...jobs.map((j) => {
-          const lastmod = j.updated_at ? `<lastmod>${escapeXml(String(j.updated_at).slice(0, 10))}</lastmod>` : '';
-          return `  <url><loc>${escapeXml(`${origin}/jobs/${j.id}`)}</loc>${lastmod}<changefreq>daily</changefreq><priority>0.7</priority></url>`;
-        }),
-      ];
+        const urls = [
+          ...staticPaths.map(
+            (item) =>
+              `  <url><loc>${escapeXml(`${origin}${item.loc}`)}</loc><lastmod>${item.lastmod}</lastmod><changefreq>${item.changefreq}</changefreq><priority>${item.priority}</priority>${item.imagesXml || ''}</url>`
+          ),
+          ...businesses.map((b) => {
+            const iso = toIsoDate(b.updated_at);
+            const lastmod = iso ? `<lastmod>${escapeXml(iso)}</lastmod>` : '';
+            const logoAbs = toAbsoluteAssetUrl(origin, b.logo_url);
+            const imgXml = logoAbs
+              ? `<image:image><image:loc>${escapeXml(logoAbs)}</image:loc><image:title>${escapeXml(b.name)}</image:title></image:image>`
+              : '';
+            return `  <url><loc>${escapeXml(`${origin}/businesses/${encodeURIComponent(b.slug)}`)}</loc>${lastmod}<changefreq>daily</changefreq><priority>0.8</priority>${imgXml}</url>`;
+          }),
+          ...jobs.map((j) => {
+            const iso = toIsoDate(j.updated_at);
+            const lastmod = iso ? `<lastmod>${escapeXml(iso)}</lastmod>` : '';
+            return `  <url><loc>${escapeXml(`${origin}/jobs/${j.id}`)}</loc>${lastmod}<changefreq>daily</changefreq><priority>0.7</priority></url>`;
+          }),
+        ];
 
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`;
-      setCached(cacheKey, xml, 60_000);
+        return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>`;
+      });
+
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=120');
       res.send(xml);
@@ -212,24 +262,23 @@ export function createBackendApp() {
   });
 
   async function getRuntimeSystemFlags() {
-    const cached = getCached('system:runtime-flags');
-    if (cached) return cached;
     try {
-      const rows = await query(
-        `SELECT setting_key, setting_value FROM platform_settings
-         WHERE setting_key IN ('development_mode', 'maintenance_mode', 'maintenance_message', 'api_rate_limit_rpm')`
-      );
-      const flags = {
-        development_mode: '0',
-        maintenance_mode: '0',
-        maintenance_message: 'BizTrade Africa is undergoing scheduled maintenance. Please try again shortly.',
-        api_rate_limit_rpm: '1200',
-      };
-      for (const r of rows) {
-        flags[r.setting_key] = r.setting_value ?? flags[r.setting_key];
-      }
-      setCached('system:runtime-flags', flags, 10_000);
-      return flags;
+      return await getOrCompute('system:runtime-flags', 30_000, async () => {
+        const rows = await query(
+          `SELECT setting_key, setting_value FROM platform_settings
+           WHERE setting_key IN ('development_mode', 'maintenance_mode', 'maintenance_message', 'api_rate_limit_rpm')`
+        );
+        const flags = {
+          development_mode: '0',
+          maintenance_mode: '0',
+          maintenance_message: 'BizTrade Africa is undergoing scheduled maintenance. Please try again shortly.',
+          api_rate_limit_rpm: '1200',
+        };
+        for (const r of rows) {
+          flags[r.setting_key] = r.setting_value ?? flags[r.setting_key];
+        }
+        return flags;
+      });
     } catch {
       return { development_mode: '0', maintenance_mode: '0', maintenance_message: '', api_rate_limit_rpm: '1200' };
     }
@@ -242,7 +291,7 @@ export function createBackendApp() {
       res.setHeader('Pragma', 'no-cache');
     }
     try {
-      if (getDialect() === 'postgres' && req.path !== '/health') {
+      if (getDialect() === 'postgres' && !req.path.startsWith('/health')) {
         await ensureSeededOnce();
       }
       const flags = await getRuntimeSystemFlags();
@@ -250,7 +299,7 @@ export function createBackendApp() {
 
       if (flags.maintenance_mode === '1') {
         const bypass =
-          req.path === '/health' ||
+          req.path.startsWith('/health') ||
           req.path === '/public/platform-config' ||
           req.path === '/auth/login' ||
           req.path === '/auth/firebase-google' ||
@@ -330,17 +379,62 @@ export function createBackendApp() {
 
   app.use('/uploads', express.static(path.resolve(process.cwd(), 'backend', 'uploads'), { maxAge: '7d' }));
 
-  app.get('/api/health', async (_req, res) => {
+  app.get('/api/health/live', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      status: 'alive',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.get('/api/health/ready', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const started = performance.now();
     try {
       await queryOne('SELECT 1 AS ok');
+      const dbLatencyMs = Math.round((performance.now() - started) * 100) / 100;
+      res.json({
+        status: 'ready',
+        dialect: getDialect(),
+        dbLatencyMs,
+        timestamp: new Date().toISOString(),
+      });
+    } catch {
+      res.status(503).json({
+        status: 'not_ready',
+        error: 'Database readiness check failed',
+        requestId: req.requestId || undefined,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  });
+
+  app.get('/api/health', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const started = performance.now();
+    try {
+      await queryOne('SELECT 1 AS ok');
+      const dbLatencyMs = Math.round((performance.now() - started) * 100) / 100;
+      const cacheStats = getCacheStats();
       res.json({
         status: 'ok',
         platform: 'BizTrade Africa',
         dialect: getDialect(),
+        uptimeSeconds: Math.round(process.uptime()),
+        dbLatencyMs,
+        cache: {
+          hitRatePct: cacheStats.hitRatePct,
+          activeEntries: cacheStats.activeEntries,
+        },
+        requestId: req.requestId || undefined,
         timestamp: new Date().toISOString(),
       });
-    } catch (err) {
-      res.status(500).json({ status: 'error', error: 'Service temporarily unavailable' });
+    } catch {
+      res.status(503).json({
+        status: 'error',
+        error: 'Service temporarily unavailable',
+        requestId: req.requestId || undefined,
+      });
     }
   });
 
@@ -359,8 +453,11 @@ export function createBackendApp() {
   app.use('/api', recruitmentRoutes);
   app.use('/api', monitoringRoutes);
 
-  app.use('/api/*', (_req, res) => {
-    res.status(404).json({ error: 'API endpoint not found' });
+  app.use('/api/*', (req, res) => {
+    res.status(404).json({
+      error: 'API endpoint not found',
+      ...(req.requestId ? { requestId: req.requestId } : {}),
+    });
   });
 
   app.use(errorHandler);

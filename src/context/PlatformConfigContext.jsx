@@ -16,6 +16,8 @@ const DEFAULT_CONFIG = {
   platform_logo_url: '',
   support_email: 'allofme140@gmail.com',
   support_phone: '',
+  support_phone_country: 'RW',
+  support_phone_on_whatsapp: '0',
   platform_location: 'KN 4 Ave, Kigali, Rwanda',
   social_facebook_url: '',
   social_instagram_url: '',

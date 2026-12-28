@@ -13,6 +13,8 @@ import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { AFRICAN_COUNTRIES, formatDate, formatDateTime, formatMoney, getPaymentMethodLabel, PAYMENT_METHOD_LABELS } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 import { validatePasswordStrength } from '../../utils/passwordPolicy.js';
+import GlobalPhoneInput from '../../components/GlobalPhoneInput.jsx';
+import { getCountryByName } from '../../utils/phone.js';
 
 const DEFAULT_DASHBOARD_PREFS = {
   density: 'comfortable',
@@ -61,6 +63,15 @@ export default function SettingsPage() {
     otp_code: '',
     devOtpPreview: '',
   });
+  const [emailOtpSecondsLeft, setEmailOtpSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    if (emailOtpSecondsLeft <= 0) return undefined;
+    const timer = setInterval(() => {
+      setEmailOtpSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [emailOtpSecondsLeft > 0]);
   const [dashPrefs, setDashPrefs] = useState(() => ({
     ...DEFAULT_DASHBOARD_PREFS,
     ...(user?.dashboard_preferences || {}),
@@ -189,8 +200,10 @@ export default function SettingsPage() {
       setEmailChange((prev) => ({
         ...prev,
         step: 'verify',
+        otp_code: '',
         devOtpPreview: data.devOtpPreview || '',
       }));
+      setEmailOtpSecondsLeft(Number(data.expiresInSeconds || 300));
       setMessage(data.message);
     } catch (err) {
       setError(err.message);
@@ -212,6 +225,7 @@ export default function SettingsPage() {
       });
       await refreshMe();
       setEmailChange({ open: false, step: 'request', new_email: '', current_password: '', otp_code: '', devOtpPreview: '' });
+      setEmailOtpSecondsLeft(0);
       setMessage(data.message);
     } catch (err) {
       setError(err.message);
@@ -488,26 +502,49 @@ export default function SettingsPage() {
                       </form>
                     ) : (
                       <form onSubmit={handleVerifyEmailChange} className="space-y-2.5">
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {t('settings.enterOtpFor', { email: emailChange.new_email })}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            {t('settings.enterOtpFor', { email: emailChange.new_email })}
+                          </div>
+                          {emailOtpSecondsLeft > 0 ? (
+                            <span className="font-mono text-[11px] font-semibold tabular-nums text-sky-700 dark:text-sky-300">
+                              {`${String(Math.floor(emailOtpSecondsLeft / 60)).padStart(2, '0')}:${String(emailOtpSecondsLeft % 60).padStart(2, '0')}`}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                              {t('auth.otpExpiredNotice', { defaultValue: 'Code expired' })}
+                            </span>
+                          )}
                         </div>
                         {emailChange.devOtpPreview && (
-                          <div className="p-2 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200">
-                            {t('settings.otpPreviewLabel')} <span className="font-mono font-bold">{emailChange.devOtpPreview}</span>
+                          <div className="p-2.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200 flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              {t('settings.otpPreviewLabel')} <span className="font-mono font-bold tracking-wider">{emailChange.devOtpPreview}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEmailChange((prev) => ({ ...prev, otp_code: prev.devOtpPreview }))}
+                              className="px-2 py-0.5 text-[11px] font-semibold bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 rounded hover:bg-sky-100 dark:hover:bg-slate-700"
+                            >
+                              {t('auth.useCodeBtn', { defaultValue: 'Use code' })}
+                            </button>
                           </div>
                         )}
                         <input
                           required
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
                           placeholder={t('settings.otpPlaceholder')}
                           value={emailChange.otp_code}
-                          onChange={(e) => setEmailChange({ ...emailChange, otp_code: e.target.value })}
-                          className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg font-mono"
+                          onChange={(e) => setEmailChange({ ...emailChange, otp_code: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                          className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg font-mono tracking-widest tabular-nums"
                         />
                         <div className="flex gap-2">
-                          <button type="submit" disabled={Boolean(savingAction)} className="px-3 py-1.5 font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg disabled:opacity-60">
+                          <button type="submit" disabled={Boolean(savingAction) || emailOtpSecondsLeft <= 0} className="px-3 py-1.5 font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg disabled:opacity-60">
                             {savingAction === 'emailVerify' ? t('common.saving') : t('settings.verifyUpdateEmail')}
                           </button>
-                          <button type="button" onClick={() => setEmailChange({ ...emailChange, step: 'request' })} className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg">
+                          <button type="button" onClick={() => { setEmailOtpSecondsLeft(0); setEmailChange({ ...emailChange, step: 'request', otp_code: '', devOtpPreview: '' }); }} className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg">
                             {t('common.back')}
                           </button>
                         </div>
@@ -826,12 +863,13 @@ export default function SettingsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">{t('settings.phoneNumber')}</label>
-              <input
+              <label htmlFor="settings-biz-phone" className="block font-semibold text-slate-700 dark:text-slate-200 mb-1">{t('settings.phoneNumber')}</label>
+              <GlobalPhoneInput
+                id="settings-biz-phone"
+                size="sm"
                 value={profile.phone || ''}
-                onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                placeholder="+250788123456"
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg font-mono"
+                defaultCountryIso={getCountryByName(profile.country)?.iso || 'RW'}
+                onChange={(e164) => setProfile({ ...profile, phone: e164 })}
               />
             </div>
             <label className="flex items-center gap-2.5 pt-5 text-slate-700 dark:text-slate-300">

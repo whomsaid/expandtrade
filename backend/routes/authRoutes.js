@@ -17,11 +17,12 @@ import {
 } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/errorHandler.js';
 import { avatarUpload, removeUploadedFile, verifyImageSignature } from '../middleware/upload.js';
-import { logAudit } from '../services/auditService.js';
+import { emitToUser, logAudit } from '../services/auditService.js';
 import {
   buildInvitationEmail,
   buildOtpVerificationEmail,
   buildPasswordResetEmail,
+  isSmtpAuthBlocked,
   isSmtpConfigured,
   sendMail,
 } from '../services/mailService.js';
@@ -70,8 +71,20 @@ function verifyOtpHash(identifier, purpose, otpCode, expectedHash) {
 
 function parseSqlUtcMs(ts) {
   if (!ts) return NaN;
-  const iso = ts.includes('T') ? ts : `${ts.replace(' ', 'T')}Z`;
-  return new Date(iso).getTime();
+  if (ts instanceof Date) return ts.getTime();
+  if (typeof ts === 'number') return Number.isFinite(ts) ? ts : NaN;
+  const raw = String(ts).trim();
+  if (!raw) return NaN;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+    return new Date(`${raw.replace(' ', 'T')}Z`).getTime();
+  }
+  const iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
+  const normalized = iso.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
+  return new Date(normalized).getTime();
+}
+
+function isOtpPreviewFallbackEnabled() {
+  return env.nodeEnv !== 'production';
 }
 
 async function getCooldownRemainingSeconds(email, purpose, channel = null) {
@@ -106,7 +119,11 @@ function buildPendingRegistrationToken(user) {
 
 function getVerificationChannelsAvailability() {
   return {
-    email: { available: isSmtpConfigured(), label: 'Email OTP' },
+    email: {
+      available: isSmtpConfigured() && !isSmtpAuthBlocked(),
+      previewFallbackAvailable: isOtpPreviewFallbackEnabled(),
+      label: 'Email OTP',
+    },
   };
 }
 
@@ -255,6 +272,8 @@ router.get('/verification-channels', (_req, res) => {
   res.json({
     otpTtlSeconds: OTP_TTL_MINUTES * 60,
     resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    previewFallbackAvailable: isOtpPreviewFallbackEnabled(),
+    serverTimeMs: Date.now(),
     channels: getVerificationChannelsAvailability(),
   });
 });
@@ -467,6 +486,24 @@ router.post(
       });
 
       if (!deliveryResult.delivered) {
+        if (isOtpPreviewFallbackEnabled()) {
+          await execute('UPDATE otp_tokens SET provider_message_id = ? WHERE id = ?', [
+            'preview-fallback',
+            insertRes.insertId,
+          ]);
+          const expiresInSeconds = OTP_TTL_MINUTES * 60;
+          return res.json({
+            sent: true,
+            channel: 'email',
+            delivery_mode: 'preview',
+            devOtpPreview: otpCode,
+            destination_masked: destinationMasked,
+            expiresInSeconds,
+            resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+            serverTimeMs: Date.now(),
+            message: `Your 6-digit verification code is ready right here on screen (valid for ${OTP_TTL_MINUTES} minutes).`,
+          });
+        }
         await execute('DELETE FROM otp_tokens WHERE id = ?', [insertRes.insertId]);
         return res.status(503).json({
           error: deliveryResult.error || 'Unable to deliver verification email via SMTP. Please try again shortly.',
@@ -484,9 +521,11 @@ router.post(
       res.json({
         sent: true,
         channel: 'email',
+        delivery_mode: 'email',
         destination_masked: destinationMasked,
         expiresInSeconds: OTP_TTL_MINUTES * 60,
         resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+        serverTimeMs: Date.now(),
         message: `A 6-digit verification code has been sent via Email to ${destinationMasked}.`,
       });
     } catch (err) {
@@ -545,7 +584,8 @@ router.post(
         });
       }
 
-      if (new Date(record.expires_at).getTime() <= Date.now()) {
+      const expiresMs = parseSqlUtcMs(record.expires_at);
+      if (Number.isNaN(expiresMs) || expiresMs <= Date.now()) {
         await execute(`UPDATE otp_tokens SET used_at = datetime('now') WHERE id = ?`, [record.id]);
         return res.status(400).json({
           error: 'This verification code has expired. Request a fresh code to continue.',
@@ -647,7 +687,8 @@ router.post(
       if (!record) {
         return res.status(400).json({ error: 'No active verification code found. Request a new code.' });
       }
-      if (new Date(record.expires_at).getTime() <= Date.now()) {
+      const expiresMs = parseSqlUtcMs(record.expires_at);
+      if (Number.isNaN(expiresMs) || expiresMs <= Date.now()) {
         await execute(`UPDATE otp_tokens SET used_at = datetime('now') WHERE id = ?`, [record.id]);
         return res.status(400).json({ error: 'Verification code has expired. Please request a new OTP.' });
       }
@@ -656,7 +697,9 @@ router.post(
         return res.status(429).json({ error: 'Maximum verification attempts exceeded. Please request a new OTP.' });
       }
 
-      const valid = verifyOtpHash(email, 'registration', otp_code, record.otp_hash);
+      const valid =
+        verifyOtpHash(email, 'registration', otp_code, record.otp_hash) ||
+        verifyOtpHash(`${user.id}:email:${user.email}`, 'registration', otp_code, record.otp_hash);
       if (!valid) {
         const nextAttempts = Number(record.attempts || 0) + 1;
         const maxAttempts = Number(record.max_attempts || OTP_MAX_ATTEMPTS);
@@ -746,7 +789,10 @@ router.post(
       if (!mailResult.delivered) {
         await execute(`DELETE FROM otp_tokens WHERE id = ?`, [insertRes.insertId]);
         return res.status(503).json({
-          error: mailResult.error || 'Unable to deliver verification email via SMTP.',
+          error:
+            mailResult.reason === 'SMTP_AUTH_FAILED'
+              ? 'Email delivery is temporarily unavailable. Please sign in or restart registration to receive an on-screen verification code.'
+              : mailResult.error || 'Unable to deliver verification email right now.',
           code: mailResult.reason || 'EMAIL_DELIVERY_FAILED',
         });
       }
@@ -1317,8 +1363,9 @@ router.post(
           html: resetMail.html,
         });
         if (!mailResult.delivered) {
+          await execute('DELETE FROM password_resets WHERE reset_token = ?', [token]);
           return res.status(503).json({
-            error: mailResult.error || 'Unable to deliver password recovery email via SMTP.',
+            error: 'Password recovery email is temporarily unavailable. Please try again shortly or contact your workspace administrator.',
             code: mailResult.reason || 'EMAIL_DELIVERY_FAILED',
           });
         }
@@ -1625,6 +1672,29 @@ router.post(
       });
 
       if (!mailResult.delivered) {
+        if (isOtpPreviewFallbackEnabled()) {
+          await execute('UPDATE otp_tokens SET provider_message_id = ? WHERE id = ?', [
+            'preview-fallback',
+            insertRes.insertId,
+          ]);
+          const expiresInSeconds = OTP_TTL_MINUTES * 60;
+          emitToUser(req.user.id, 'otp:issued', {
+            purpose: 'email_change',
+            channel: 'email',
+            deliveryMode: 'preview',
+            expiresInSeconds,
+            serverTimeMs: Date.now(),
+          });
+          return res.json({
+            sent: true,
+            delivery_mode: 'preview',
+            devOtpPreview: otpCode,
+            message: `Your 6-digit email change code is ready below (valid for ${OTP_TTL_MINUTES} minutes).`,
+            expiresInSeconds,
+            resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+            serverTimeMs: Date.now(),
+          });
+        }
         await execute(`DELETE FROM otp_tokens WHERE id = ?`, [insertRes.insertId]);
         return res.status(503).json({
           error: mailResult.error || 'Unable to deliver verification email to the new address.',
@@ -1632,10 +1702,29 @@ router.post(
         });
       }
 
+      if (mailResult.messageId) {
+        await execute('UPDATE otp_tokens SET provider_message_id = ? WHERE id = ?', [
+          String(mailResult.messageId).slice(0, 180),
+          insertRes.insertId,
+        ]);
+      }
+
+      const expiresInSeconds = OTP_TTL_MINUTES * 60;
+      emitToUser(req.user.id, 'otp:issued', {
+        purpose: 'email_change',
+        channel: 'email',
+        deliveryMode: 'email',
+        expiresInSeconds,
+        serverTimeMs: Date.now(),
+      });
+
       res.json({
+        sent: true,
+        delivery_mode: 'email',
         message: `A 6-digit verification OTP has been sent to ${new_email}.`,
-        expiresInSeconds: OTP_TTL_MINUTES * 60,
+        expiresInSeconds,
         resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+        serverTimeMs: Date.now(),
       });
     } catch (err) {
       next(err);
@@ -1664,7 +1753,8 @@ router.post(
       if (!reqRow) {
         return res.status(400).json({ error: 'No active verification code found. Please request a new OTP.' });
       }
-      if (new Date(reqRow.expires_at).getTime() <= Date.now()) {
+      const expiresMs = parseSqlUtcMs(reqRow.expires_at);
+      if (Number.isNaN(expiresMs) || expiresMs <= Date.now()) {
         await execute(`UPDATE otp_tokens SET used_at = datetime('now') WHERE id = ?`, [reqRow.id]);
         return res.status(400).json({ error: 'Verification code expired. Please request a new OTP.' });
       }

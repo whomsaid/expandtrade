@@ -20,8 +20,11 @@ import {
   sendMail,
   verifySmtpConnection,
 } from '../services/mailService.js';
-import { getCached, invalidateCache, invalidatePrefix, setCached } from '../services/cacheService.js';
+import { getCached, getOrCompute, invalidateCache, invalidatePrefix, setCached } from '../services/cacheService.js';
 import { createBackgroundJob, updateBackgroundJob } from '../services/jobService.js';
+import { getSeederStatus, purgeTestSeeder, runTestSeeder, updateSeederConfig } from '../services/seederService.js';
+import { getBranchOverviewMetrics } from './businessRoutes.js';
+import { isTruthyFlag, normalizePhoneE164 } from '../utils/phone.js';
 
 const router = express.Router();
 
@@ -154,8 +157,99 @@ router.post('/announcements', authenticate, requireBusiness, requirePermission('
   }
 });
 
+const MSG_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalizeMsgIsoDate(raw) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!MSG_ISO_DATE_RE.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return null;
+  return s;
+}
+
+function addMsgUtcDays(isoDate, days) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+router.get('/messages/colleagues', authenticate, requireBusiness, async (req, res, next) => {
+  try {
+    const colleagues = await query(
+      `SELECT u.id AS user_id, u.full_name, u.avatar_url, b.name AS branch_name
+       FROM business_members bm
+       JOIN users u ON u.id = bm.user_id
+       LEFT JOIN branches b ON b.id = bm.assigned_branch_id
+       WHERE bm.business_id = ? AND bm.status = 'active' AND u.id != ?
+       ORDER BY u.full_name ASC`,
+      [req.businessId, req.user.id]
+    );
+    res.json({ colleagues });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/messages', authenticate, requireBusiness, async (req, res, next) => {
   try {
+    const rawFrom = typeof req.query.date_from === 'string' ? req.query.date_from.trim() : '';
+    const rawTo = typeof req.query.date_to === 'string' ? req.query.date_to.trim() : '';
+    if (rawFrom && !normalizeMsgIsoDate(rawFrom)) {
+      return res.status(400).json({ error: 'Invalid date_from parameter. Use YYYY-MM-DD format.' });
+    }
+    if (rawTo && !normalizeMsgIsoDate(rawTo)) {
+      return res.status(400).json({ error: 'Invalid date_to parameter. Use YYYY-MM-DD format.' });
+    }
+
+    const where = [
+      'm.business_id = ?',
+      '(m.recipient_user_id IS NULL OR m.recipient_user_id = ? OR m.sender_user_id = ?)',
+    ];
+    const params = [req.businessId, req.user.id, req.user.id];
+
+    let dateFrom = normalizeMsgIsoDate(rawFrom);
+    let dateTo = normalizeMsgIsoDate(rawTo);
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      const tmp = dateFrom;
+      dateFrom = dateTo;
+      dateTo = tmp;
+    }
+    if (dateFrom) {
+      where.push('m.created_at >= ?');
+      params.push(`${dateFrom} 00:00:00`);
+    }
+    if (dateTo) {
+      where.push('m.created_at < ?');
+      params.push(`${addMsgUtcDays(dateTo, 1)} 00:00:00`);
+    }
+
+    const channelType = typeof req.query.channel_type === 'string' ? req.query.channel_type.trim() : '';
+    if (channelType === 'general') {
+      where.push('m.recipient_user_id IS NULL');
+    } else if (channelType === 'direct') {
+      where.push('m.recipient_user_id IS NOT NULL');
+    }
+
+    const colleagueId = req.query.recipient_user_id ? Number(req.query.recipient_user_id) : null;
+    if (colleagueId && Number.isInteger(colleagueId) && colleagueId > 0) {
+      where.push('((m.sender_user_id = ? AND m.recipient_user_id = ?) OR (m.sender_user_id = ? AND m.recipient_user_id = ?))');
+      params.push(req.user.id, colleagueId, colleagueId, req.user.id);
+    }
+
+    const readStatus = typeof req.query.read_status === 'string' ? req.query.read_status.trim() : '';
+    if (readStatus === 'read') {
+      where.push('m.is_read = 1');
+    } else if (readStatus === 'unread') {
+      where.push('m.is_read = 0');
+    }
+
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    if (search) {
+      where.push('(LOWER(m.body) LIKE LOWER(?) OR LOWER(u.full_name) LIKE LOWER(?))');
+      const likeTerm = `%${search}%`;
+      params.push(likeTerm, likeTerm);
+    }
+
     const messages = await query(
       `SELECT m.*, u.full_name AS sender_name, u.avatar_url AS sender_avatar,
               r.full_name AS recipient_name, b.name AS branch_name
@@ -163,10 +257,9 @@ router.get('/messages', authenticate, requireBusiness, async (req, res, next) =>
        JOIN users u ON u.id = m.sender_user_id
        LEFT JOIN users r ON r.id = m.recipient_user_id
        LEFT JOIN branches b ON b.id = m.branch_id
-       WHERE m.business_id = ?
-         AND (m.recipient_user_id IS NULL OR m.recipient_user_id = ? OR m.sender_user_id = ?)
-       ORDER BY m.id DESC LIMIT 80`,
-      [req.businessId, req.user.id, req.user.id]
+       WHERE ${where.join(' AND ')}
+       ORDER BY m.id DESC LIMIT 200`,
+      params
     );
     res.json({
       messages: messages.reverse().map((m) => ({
@@ -240,10 +333,16 @@ router.patch('/messages/read', authenticate, requireBusiness, async (req, res, n
     emitToBusiness(req.businessId, 'message:read', {
       businessId: req.businessId,
       readerUserId: req.user.id,
+      readerName: req.user.full_name || null,
       messageIds,
       readAt,
     });
-    res.json({ updatedCount: messageIds.length, messageIds, readAt });
+    res.json({
+      updatedCount: messageIds.length,
+      messageIds,
+      readAt,
+      readerName: req.user.full_name || null,
+    });
   } catch (err) {
     next(err);
   }
@@ -371,6 +470,7 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
       payrollCfgAgg,
       payrollTxAgg,
       payrollAcct,
+      branchOverview,
     ] = await Promise.all([
       queryOne(
         `SELECT
@@ -496,6 +596,11 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
       canViewPayroll
         ? queryOne(`SELECT COALESCE(available_balance, 0) AS available_balance FROM business_payroll_accounts WHERE business_id = ?`, [req.businessId])
         : Promise.resolve(null),
+      getBranchOverviewMetrics(req.businessId, {
+        filterBranchId: req.query.branch_id ? Number(req.query.branch_id) : null,
+        viewerBranchId: req.branchId,
+        allBranchesAccess: Boolean(req.membership?.all_branches_access),
+      }),
     ]);
 
     const toMonthKey = (val) => {
@@ -632,6 +737,7 @@ router.get('/reports/dashboard', authenticate, requireBusiness, async (req, res,
         sales_by_category: salesByCategory,
         sales_by_branch: salesByBranch,
       },
+      branch_overview: branchOverview,
       recentActivities,
     };
 
@@ -906,10 +1012,9 @@ router.post(
 router.get('/subscriptions/plans', async (_req, res, next) => {
   try {
     res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
-    const cached = getCached('public:subscription-plans');
-    if (cached) return res.json({ plans: cached });
-    const plans = await query('SELECT * FROM subscription_plans WHERE is_active = 1 ORDER BY monthly_price_rwf ASC');
-    setCached('public:subscription-plans', plans, 60_000);
+    const plans = await getOrCompute('public:subscription-plans', 60_000, () =>
+      query('SELECT * FROM subscription_plans WHERE is_active = 1 ORDER BY monthly_price_rwf ASC')
+    );
     res.json({ plans });
   } catch (err) {
     next(err);
@@ -1750,6 +1855,8 @@ router.put('/admin/settings', authenticate, requirePlatformAdmin, async (req, re
       'platform_name',
       'support_email',
       'support_phone',
+      'support_phone_country',
+      'support_phone_on_whatsapp',
       'platform_location',
       'social_facebook_url',
       'social_instagram_url',
@@ -1798,6 +1905,18 @@ router.put('/admin/settings', authenticate, requirePlatformAdmin, async (req, re
         } else if (key === 'default_tax_rate') {
           const n = Math.min(100, Math.max(0, Number(val) || 0));
           val = String(n);
+        } else if (key === 'support_phone_on_whatsapp') {
+          val = isTruthyFlag(updates[key]) ? '1' : '0';
+        } else if (key === 'support_phone_country') {
+          val = String(updates[key] || 'RW').trim().toUpperCase().slice(0, 4) || 'RW';
+        } else if (key === 'support_phone') {
+          const trimmed = val.trim();
+          if (trimmed) {
+            const norm = normalizePhoneE164(trimmed, String(updates.support_phone_country || 'RW').trim().toUpperCase() || 'RW');
+            val = norm.valid ? norm.e164 : trimmed;
+          } else {
+            val = '';
+          }
         } else if (key === 'feature_flags_json') {
           try {
             const parsed = typeof updates[key] === 'string' ? JSON.parse(updates[key]) : updates[key];
@@ -1973,6 +2092,86 @@ router.post('/admin/system-cache/flush', authenticate, requirePlatformAdmin, asy
       ipAddress: req.ip,
     });
     res.json({ message: 'Server response cache flushed successfully.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Super Admin: Managed Test Data Seeder (inspect, seed/reseed, configure, purge)
+router.get('/admin/seeder', authenticate, requirePlatformAdmin, async (_req, res, next) => {
+  try {
+    const status = await getSeederStatus();
+    res.json(status);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/seeder/run', authenticate, requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const mode = req.body?.mode === 'reseed' ? 'reseed' : 'seed';
+    const packs = req.body?.packs && typeof req.body.packs === 'object' ? req.body.packs : undefined;
+    const result = await runTestSeeder({
+      packs,
+      mode,
+      triggeredByUserId: req.user.id,
+      triggeredByLabel: req.user.email || req.user.full_name || 'Super Admin',
+    });
+    await logAudit({
+      userId: req.user.id,
+      action: mode === 'reseed' ? 'platform.test_seeder_reset' : 'platform.test_seeder_run',
+      entityType: 'test_seeder',
+      changes: { mode, summary: result.summary },
+      ipAddress: req.ip,
+    });
+    res.json({
+      message:
+        mode === 'reseed'
+          ? 'Test seeder data cleanly reset and re-seeded.'
+          : 'Test seeder data populated successfully.',
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/seeder/purge', authenticate, requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const removed = await purgeTestSeeder({ triggeredByUserId: req.user.id });
+    const status = await getSeederStatus();
+    await logAudit({
+      userId: req.user.id,
+      action: 'platform.test_seeder_purged',
+      entityType: 'test_seeder',
+      changes: removed,
+      ipAddress: req.ip,
+    });
+    res.json({
+      message: `Purged ${removed.removedBusinesses} test business(es) and ${removed.removedUsers} test account(s).`,
+      removed,
+      status,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/admin/seeder/config', authenticate, requirePlatformAdmin, async (req, res, next) => {
+  try {
+    const status = await updateSeederConfig({
+      auto_bootstrap: req.body?.auto_bootstrap,
+      packs: req.body?.packs,
+      updatedByUserId: req.user.id,
+    });
+    await logAudit({
+      userId: req.user.id,
+      action: 'platform.test_seeder_config_updated',
+      entityType: 'test_seeder',
+      changes: { auto_bootstrap: status.auto_bootstrap, packs: status.packs },
+      ipAddress: req.ip,
+    });
+    res.json({ message: 'Test seeder settings updated.', status });
   } catch (err) {
     next(err);
   }
@@ -2435,7 +2634,7 @@ router.delete('/admin/inquiries/:id', authenticate, requirePlatformAdmin, async 
 
 router.get('/admin/smtp-status', authenticate, requirePlatformAdmin, async (_req, res, next) => {
   try {
-    const status = await verifySmtpConnection();
+    const status = await verifySmtpConnection({ force: true });
     res.json(status);
   } catch (err) {
     next(err);

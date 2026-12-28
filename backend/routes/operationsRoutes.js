@@ -5,7 +5,8 @@ import { authenticate } from '../middleware/auth.js';
 import { requireBusiness, requirePermission } from '../middleware/tenant.js';
 import { cleanupMulterFiles, upload, verifyFileNonEmpty, verifyReceiptSignature } from '../middleware/upload.js';
 import { validateRequest } from '../middleware/errorHandler.js';
-import { emitToBusiness, logAudit, notifyBusinessManagers } from '../services/auditService.js';
+import { emitToBusiness, emitToUser, logAudit, notifyBusinessManagers } from '../services/auditService.js';
+import { invalidatePrefix } from '../services/cacheService.js';
 import { normalizePhoneE164 } from '../utils/phone.js';
 
 const router = express.Router();
@@ -385,18 +386,54 @@ router.post(
       const { customer_name, customer_phone, customer_id = null, delivery_address = '', notes = '', items } = req.body;
       const orderNumber = `ORD-${Date.now().toString().slice(-6)}`;
 
+      const lowStockTriggered = [];
+
       const orderId = await transaction(async (tx) => {
         let total = 0;
         const resolved = [];
         for (const it of items) {
-          const prod = await tx.queryOne('SELECT id, name, selling_price FROM products WHERE id = ? AND business_id = ?', [
-            it.product_id,
-            req.businessId,
-          ]);
-          if (!prod) throw Object.assign(new Error('Invalid product in order'), { statusCode: 400 });
-          const qty = parseInt(it.quantity, 10);
+          const prod = await tx.queryOne(
+            `SELECT id, name, selling_price, min_stock FROM products WHERE id = ? AND business_id = ? AND status = 'active'`,
+            [it.product_id, req.businessId]
+          );
+          if (!prod) throw Object.assign(new Error('Invalid or unavailable product in order'), { statusCode: 400 });
+          const qty = Math.max(1, parseInt(it.quantity, 10));
+
+          const inv = await tx.queryOne(
+            'SELECT id, quantity FROM inventory WHERE business_id = ? AND branch_id = ? AND product_id = ?',
+            [req.businessId, req.branchId, prod.id]
+          );
+          const available = inv ? Number(inv.quantity) : 0;
+          if (!inv || available < qty) {
+            throw Object.assign(
+              new Error(`Insufficient stock for ${prod.name}: ${available} available, ${qty} requested`),
+              { statusCode: 409 }
+            );
+          }
+
+          const decRes = await tx.execute(
+            `UPDATE inventory SET quantity = quantity - ?, updated_at = datetime('now')
+             WHERE business_id = ? AND branch_id = ? AND product_id = ? AND quantity >= ?`,
+            [qty, req.businessId, req.branchId, prod.id, qty]
+          );
+          if (decRes.affectedRows === 0) {
+            throw Object.assign(new Error(`Concurrent stock conflict: ${prod.name} just sold out`), { statusCode: 409 });
+          }
+
+          const newQty = available - qty;
+          if (newQty <= Number(prod.min_stock || 0)) {
+            lowStockTriggered.push({ name: prod.name, remaining: newQty });
+          }
+
           total = roundMoney(total + Number(prod.selling_price) * qty);
-          resolved.push({ product_id: prod.id, name: prod.name, quantity: qty, unit_price: prod.selling_price });
+          resolved.push({
+            product_id: prod.id,
+            name: prod.name,
+            quantity: qty,
+            unit_price: prod.selling_price,
+            prev_qty: available,
+            new_qty: newQty,
+          });
         }
 
         const oRes = await tx.execute(
@@ -409,6 +446,11 @@ router.post(
             'INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price) VALUES (?, ?, ?, ?, ?)',
             [oRes.insertId, r.product_id, r.name, r.quantity, r.unit_price]
           );
+          await tx.execute(
+            `INSERT INTO stock_movements (business_id, branch_id, product_id, movement_type, quantity_change, previous_quantity, new_quantity, reason, related_type, related_id, user_id)
+             VALUES (?, ?, ?, 'sale', ?, ?, ?, ?, 'order', ?, ?)`,
+            [req.businessId, req.branchId, r.product_id, -r.quantity, r.prev_qty, r.new_qty, `Order ${orderNumber}`, oRes.insertId, req.user.id]
+          );
         }
         await tx.execute(
           'INSERT INTO order_status_history (order_id, old_status, new_status, changed_by_user_id, note) VALUES (?, NULL, ?, ?, ?)',
@@ -416,6 +458,21 @@ router.post(
         );
         return oRes.insertId;
       });
+
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:storefront:');
+
+      for (const ls of lowStockTriggered) {
+        await notifyBusinessManagers(
+          req.businessId,
+          ls.remaining === 0 ? 'out_of_stock' : 'low_inventory',
+          ls.remaining === 0 ? `Sold out: ${ls.name}` : `Low stock: ${ls.name}`,
+          `${ls.name} has ${ls.remaining} unit(s) remaining after order ${orderNumber}.`,
+          '/app/products'
+        );
+      }
 
       await notifyBusinessManagers(
         req.businessId,
@@ -425,6 +482,7 @@ router.post(
         '/app/orders'
       );
       emitToBusiness(req.businessId, 'order:updated', { orderId, order_number: orderNumber, status: 'pending' });
+      emitToBusiness(req.businessId, 'inventory:updated', { orderId, branch_id: req.branchId });
       res.status(201).json({ orderId, order_number: orderNumber });
     } catch (err) {
       next(err);
@@ -440,26 +498,110 @@ router.patch('/orders/:id/status', authenticate, requireBusiness, requirePermiss
       return res.status(400).json({ error: 'Invalid order status' });
     }
 
-    const order = await queryOne('SELECT * FROM orders WHERE id = ? AND business_id = ?', [req.params.id, req.businessId]);
-    if (!order) return res.status(404).json({ error: 'Order not found' });
+    let stockChanged = false;
+    let updatedOrderMeta = null;
+    await transaction(async (tx) => {
+      const order = await tx.queryOne('SELECT * FROM orders WHERE id = ? AND business_id = ?', [req.params.id, req.businessId]);
+      if (!order) throw Object.assign(new Error('Order not found'), { statusCode: 404 });
+      updatedOrderMeta = {
+        id: order.id,
+        order_number: order.order_number,
+        customer_user_id: order.customer_user_id || null,
+      };
 
-    await execute(
-      `UPDATE orders SET
-         order_status = COALESCE(?, order_status),
-         payment_status = COALESCE(?, payment_status),
-         updated_at = datetime('now')
-       WHERE id = ? AND business_id = ?`,
-      [order_status || null, payment_status || null, order.id, req.businessId]
-    );
-    if (order_status && order_status !== order.order_status) {
-      await execute(
-        'INSERT INTO order_status_history (order_id, old_status, new_status, changed_by_user_id, note) VALUES (?, ?, ?, ?, ?)',
-        [order.id, order.order_status, order_status, req.user.id, note]
+      const nextStatus = order_status || order.order_status;
+      if (nextStatus === 'cancelled' && order.order_status !== 'cancelled') {
+        const ordItems = await tx.query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
+        for (const it of ordItems) {
+          const inv = await tx.queryOne(
+            'SELECT id, quantity FROM inventory WHERE business_id = ? AND branch_id = ? AND product_id = ?',
+            [req.businessId, order.branch_id, it.product_id]
+          );
+          const prevQty = inv ? Number(inv.quantity) : 0;
+          const newQty = prevQty + Number(it.quantity);
+          if (inv) {
+            await tx.execute(`UPDATE inventory SET quantity = ?, updated_at = datetime('now') WHERE id = ?`, [newQty, inv.id]);
+          } else {
+            await tx.execute(
+              'INSERT INTO inventory (business_id, branch_id, product_id, quantity) VALUES (?, ?, ?, ?)',
+              [req.businessId, order.branch_id, it.product_id, newQty]
+            );
+          }
+          await tx.execute(
+            `INSERT INTO stock_movements (business_id, branch_id, product_id, movement_type, quantity_change, previous_quantity, new_quantity, reason, related_type, related_id, user_id)
+             VALUES (?, ?, ?, 'refund_return', ?, ?, ?, ?, 'order', ?, ?)`,
+            [req.businessId, order.branch_id, it.product_id, it.quantity, prevQty, newQty, `Cancelled Order ${order.order_number}`, order.id, req.user.id]
+          );
+        }
+        stockChanged = true;
+      } else if (order.order_status === 'cancelled' && nextStatus !== 'cancelled') {
+        const ordItems = await tx.query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
+        for (const it of ordItems) {
+          const qty = Number(it.quantity);
+          const inv = await tx.queryOne(
+            'SELECT id, quantity FROM inventory WHERE business_id = ? AND branch_id = ? AND product_id = ?',
+            [req.businessId, order.branch_id, it.product_id]
+          );
+          const prevQty = inv ? Number(inv.quantity) : 0;
+          if (!inv || prevQty < qty) {
+            throw Object.assign(new Error(`Insufficient stock to reopen order for ${it.product_name}`), { statusCode: 409 });
+          }
+          const dec = await tx.execute(
+            `UPDATE inventory SET quantity = quantity - ?, updated_at = datetime('now')
+             WHERE id = ? AND quantity >= ?`,
+            [qty, inv.id, qty]
+          );
+          if (dec.affectedRows === 0) {
+            throw Object.assign(new Error(`Insufficient stock to reopen order for ${it.product_name}`), { statusCode: 409 });
+          }
+          await tx.execute(
+            `INSERT INTO stock_movements (business_id, branch_id, product_id, movement_type, quantity_change, previous_quantity, new_quantity, reason, related_type, related_id, user_id)
+             VALUES (?, ?, ?, 'sale', ?, ?, ?, ?, 'order', ?, ?)`,
+            [req.businessId, order.branch_id, it.product_id, -qty, prevQty, prevQty - qty, `Reopened Order ${order.order_number}`, order.id, req.user.id]
+          );
+        }
+        stockChanged = true;
+      }
+
+      await tx.execute(
+        `UPDATE orders SET
+           order_status = COALESCE(?, order_status),
+           payment_status = COALESCE(?, payment_status),
+           updated_at = datetime('now')
+         WHERE id = ? AND business_id = ?`,
+        [order_status || null, payment_status || null, order.id, req.businessId]
       );
+      if (order_status && order_status !== order.order_status) {
+        await tx.execute(
+          'INSERT INTO order_status_history (order_id, old_status, new_status, changed_by_user_id, note) VALUES (?, ?, ?, ?, ?)',
+          [order.id, order.order_status, order_status, req.user.id, note]
+        );
+      }
+    });
+
+    if (stockChanged) {
+      invalidatePrefix(`dashboard:${req.businessId}:`);
+      invalidatePrefix('public:products:');
+      invalidatePrefix('public:businesses:');
+      invalidatePrefix('public:storefront:');
+      emitToBusiness(req.businessId, 'inventory:updated', { orderId: req.params.id });
     }
 
-    emitToBusiness(req.businessId, 'order:updated', { orderId: order.id, order_status });
-    res.json({ message: 'Order updated' });
+    emitToBusiness(req.businessId, 'order:updated', {
+      orderId: req.params.id,
+      order_number: updatedOrderMeta?.order_number,
+      order_status,
+      payment_status,
+    });
+    if (updatedOrderMeta?.customer_user_id) {
+      emitToUser(updatedOrderMeta.customer_user_id, 'order:updated', {
+        orderId: updatedOrderMeta.id,
+        order_number: updatedOrderMeta.order_number,
+        order_status,
+        payment_status,
+      });
+    }
+    res.json({ message: stockChanged ? 'Order and inventory updated' : 'Order updated' });
   } catch (err) {
     next(err);
   }

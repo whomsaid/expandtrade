@@ -9,7 +9,6 @@ export function normalizePhoneE164(rawPhone, defaultCountry = 'RW') {
     cleaned = '+' + cleaned.slice(2);
   }
 
-  // Handle Rwanda local & national formats (+250 78x / 078x / 079x / 072x / 073x / 78x)
   if (!cleaned.startsWith('+')) {
     if (defaultCountry === 'RW') {
       if (/^07[2389]\d{7}$/.test(cleaned)) {
@@ -18,10 +17,10 @@ export function normalizePhoneE164(rawPhone, defaultCountry = 'RW') {
         cleaned = `+250${cleaned}`;
       } else if (/^2507[2389]\d{7}$/.test(cleaned)) {
         cleaned = `+${cleaned}`;
-      } else if (/^[1-9]\d{7,14}$/.test(cleaned)) {
+      } else if (/^[1-9]\d{6,14}$/.test(cleaned)) {
         cleaned = `+${cleaned}`;
       }
-    } else if (/^[1-9]\d{7,14}$/.test(cleaned)) {
+    } else if (/^[1-9]\d{6,14}$/.test(cleaned)) {
       cleaned = `+${cleaned}`;
     }
   } else {
@@ -31,12 +30,12 @@ export function normalizePhoneE164(rawPhone, defaultCountry = 'RW') {
     }
   }
 
-  if (!/^\+[1-9]\d{7,14}$/.test(cleaned)) {
+  if (!/^\+[1-9]\d{6,14}$/.test(cleaned)) {
     return {
       valid: false,
       e164: '',
       digits: '',
-      error: 'Enter a valid phone number with country code (e.g., +250788123456 or 0788123456).',
+      error: 'Enter a valid international phone number with country code (e.g., +250788123456, +254712345678, +447911123456).',
     };
   }
 
@@ -55,6 +54,10 @@ export function normalizePhoneE164(rawPhone, defaultCountry = 'RW') {
     e164: cleaned,
     digits: cleaned.slice(1),
   };
+}
+
+export function isTruthyFlag(val) {
+  return val === true || val === 'true' || val === '1' || val === 1;
 }
 
 export function toWhatsAppDigits(rawPhone, defaultCountry = 'RW') {

@@ -1,7 +1,7 @@
 import { query, queryOne } from '../config/db.js';
 import { getCached, invalidateCache, invalidatePrefix, setCached } from '../services/cacheService.js';
 
-const TENANT_CACHE_TTL_MS = 15_000;
+const TENANT_CACHE_TTL_MS = 30_000;
 
 export function invalidateBusinessTenantCache(businessId) {
   if (!businessId) return;

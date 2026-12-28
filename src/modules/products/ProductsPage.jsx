@@ -1,12 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Download, FileSpreadsheet, Image as ImageIcon, Package, Plus, Search, Star, Trash2, Upload } from 'lucide-react';
-import { api } from '../../services/api.js';
+import {
+  Download,
+  FileSpreadsheet,
+  Image as ImageIcon,
+  LayoutGrid,
+  List,
+  Package,
+  PackagePlus,
+  Plus,
+  RotateCcw,
+  Search,
+  Star,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { api, invalidateApiCache } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
+import ProductImage from '../../components/ProductImage.jsx';
+import TiltCard from '../../components/TiltCard.jsx';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue.js';
+import { useRealtimeEvents } from '../../hooks/useRealtimeEvents.js';
 import { formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 
@@ -19,6 +37,20 @@ export default function ProductsPage() {
   const [suppliers, setSuppliers] = useState([]);
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [stockTab, setStockTab] = useState(() => {
+    const tabParam = searchParams.get('tab');
+    return ['all_active', 'in_stock', 'low_stock', 'sold_out', 'archived'].includes(tabParam)
+      ? tabParam
+      : 'all_active';
+  });
+  const [viewMode, setViewMode] = useState('table');
+  const [counts, setCounts] = useState({
+    all_active: 0,
+    in_stock: 0,
+    low_stock: 0,
+    sold_out: 0,
+    archived: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -29,6 +61,12 @@ export default function ProductsPage() {
   const [saving, setSaving] = useState(false);
   const [creatingCat, setCreatingCat] = useState(false);
   const [archivingId, setArchivingId] = useState(null);
+  const [restoringId, setRestoringId] = useState(null);
+  const [restockTarget, setRestockTarget] = useState(null);
+  const [restockQty, setRestockQty] = useState('10');
+  const [restockReason, setRestockReason] = useState('');
+  const [restocking, setRestocking] = useState(false);
+  const [restockError, setRestockError] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [pendingPreviews, setPendingPreviews] = useState([]);
   const [galleryBusyId, setGalleryBusyId] = useState(null);
@@ -56,45 +94,100 @@ export default function ProductsPage() {
     images: [],
   });
 
+  const debouncedSearch = useDebouncedValue(search, 250);
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadData = useCallback(async (signal) => {
+  const loadMeta = useCallback(async (signal) => {
+    if (!activeBusinessId) return;
+    try {
+      const reqConfig = signal instanceof AbortSignal ? { signal } : {};
+      const [catRes, supRes] = await Promise.all([
+        api.get('/categories', reqConfig),
+        hasPermission('suppliers.view') ? api.get('/suppliers', reqConfig) : Promise.resolve({ data: { suppliers: [] } }),
+      ]);
+      setCategories(catRes.data.categories || []);
+      setSuppliers(supRes.data.suppliers || []);
+    } catch {
+      // ignore background meta fetch failures; product list error surfaces below
+    }
+  }, [activeBusinessId]);
+
+  const loadData = useCallback(async (signal, opts = {}) => {
+    const silent = Boolean(opts?.silent);
     if (!activeBusinessId) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const reqConfig = signal instanceof AbortSignal ? { signal } : {};
-      const [prodRes, catRes, supRes] = await Promise.all([
-        api.get('/products', { params: { search, category_id: categoryFilter }, ...reqConfig }),
-        api.get('/categories', reqConfig),
-        hasPermission('suppliers.view') ? api.get('/suppliers', reqConfig) : Promise.resolve({ data: { suppliers: [] } }),
-      ]);
+      const prodRes = await api.get('/products', {
+        params: {
+          search: debouncedSearch,
+          category_id: categoryFilter,
+          status: stockTab === 'archived' ? 'archived' : 'active',
+          stock_filter: ['in_stock', 'low_stock', 'sold_out'].includes(stockTab) ? stockTab : undefined,
+        },
+        ...reqConfig,
+      });
       setProducts(prodRes.data.products || []);
-      setCategories(catRes.data.categories || []);
-      setSuppliers(supRes.data.suppliers || []);
+      if (prodRes.data.counts) {
+        setCounts({
+          all_active: Number(prodRes.data.counts.all_active || 0),
+          in_stock: Number(prodRes.data.counts.in_stock || 0),
+          low_stock: Number(prodRes.data.counts.low_stock || 0),
+          sold_out: Number(prodRes.data.counts.sold_out || 0),
+          archived: Number(prodRes.data.counts.archived || 0),
+        });
+      }
       setError('');
     } catch (err) {
-      if (!err?.isCanceled) setError(err.message);
+      if (!err?.isCanceled && !silent) setError(err.message);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted && !silent) setLoading(false);
     }
-  }, [activeBusinessId, activeBranchId, search, categoryFilter]);
+  }, [activeBusinessId, activeBranchId, debouncedSearch, categoryFilter, stockTab]);
 
   useEffect(() => {
     const q = searchParams.get('q');
     if (q !== null) setSearch(q);
+    const tabParam = searchParams.get('tab');
+    if (tabParam && ['all_active', 'in_stock', 'low_stock', 'sold_out', 'archived'].includes(tabParam)) {
+      setStockTab(tabParam);
+    }
   }, [searchParams]);
+
+  const handleTabChange = (nextTab) => {
+    setStockTab(nextTab);
+    const next = new URLSearchParams(searchParams);
+    if (nextTab === 'all_active') next.delete('tab');
+    else next.set('tab', nextTab);
+    setSearchParams(next, { replace: true });
+  };
 
   const productsBox = useExpandableList(products, { initialLimit: 6, sortNewest: true });
   const importRowsBox = useExpandableList(importPreview?.rows || [], { initialLimit: 10, sortNewest: false });
 
   useEffect(() => {
     const controller = new AbortController();
+    loadMeta(controller.signal);
+    return () => controller.abort();
+  }, [loadMeta]);
+
+  useEffect(() => {
+    const controller = new AbortController();
     loadData(controller.signal);
     return () => controller.abort();
   }, [loadData]);
+
+  useRealtimeEvents(
+    ['inventory:updated', 'sale:created', 'sale:updated', 'order:updated'],
+    () => {
+      invalidateApiCache('/products');
+      loadData(undefined, { silent: true });
+    },
+    { enabled: Boolean(activeBusinessId), debounceMs: 250 }
+  );
 
   useEffect(() => {
     if (searchParams.get('new') === '1' && hasPermission('products.create') && !loading) {
@@ -274,6 +367,9 @@ export default function ProductsPage() {
       }
       clearPendingPreviews();
       setShowModal(false);
+      invalidateApiCache('/public/');
+      invalidateApiCache('/branches/overview');
+      invalidateApiCache('/reports/dashboard');
       await loadData();
     } catch (err) {
       setModalError(err.message);
@@ -303,13 +399,75 @@ export default function ProductsPage() {
     if (archivingId === id) return;
     setArchivingId(id);
     setError('');
+    setNotice('');
     try {
       await api.delete(`/products/${id}`);
+      invalidateApiCache('/public/');
+      invalidateApiCache('/branches/overview');
+      invalidateApiCache('/reports/dashboard');
       await loadData();
     } catch (err) {
       setError(err.message);
     } finally {
       setArchivingId(null);
+    }
+  };
+
+  const handleRestore = async (id) => {
+    if (restoringId === id) return;
+    setRestoringId(id);
+    setError('');
+    setNotice('');
+    try {
+      await api.patch(`/products/${id}/restore`);
+      invalidateApiCache('/public/');
+      invalidateApiCache('/branches/overview');
+      invalidateApiCache('/reports/dashboard');
+      setNotice(t('products.restoreSuccess'));
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
+  const openRestock = (p) => {
+    setRestockTarget(p);
+    setRestockQty(String(Math.max(10, Number(p.min_stock || 5) * 2)));
+    setRestockReason('');
+    setRestockError('');
+  };
+
+  const handleRestock = async (e) => {
+    e.preventDefault();
+    if (!restockTarget || restocking) return;
+    const qty = parseInt(restockQty, 10);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setRestockError(t('products.restockQty'));
+      return;
+    }
+    setRestocking(true);
+    setRestockError('');
+    setError('');
+    setNotice('');
+    try {
+      await api.post(`/products/${restockTarget.id}/restock`, {
+        quantity: qty,
+        reason: restockReason.trim() || undefined,
+      });
+      const restockedName = restockTarget.name;
+      setRestockTarget(null);
+      setRestockReason('');
+      invalidateApiCache('/public/');
+      invalidateApiCache('/branches/overview');
+      invalidateApiCache('/reports/dashboard');
+      setNotice(t('products.restockSuccess', { name: restockedName, qty }));
+      await loadData();
+    } catch (err) {
+      setRestockError(err.message);
+    } finally {
+      setRestocking(false);
     }
   };
 
@@ -382,6 +540,9 @@ export default function ProductsPage() {
       setShowImportModal(false);
       setImportFile(null);
       setImportPreview(null);
+      invalidateApiCache('/public/');
+      invalidateApiCache('/branches/overview');
+      invalidateApiCache('/reports/dashboard');
       await loadData();
     } catch (err) {
       setImportError(err.message);
@@ -457,48 +618,279 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {/* Filters + Quick Category Add */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-1 items-center gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('products.searchPlaceholder')}
-              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-            />
-          </div>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-          >
-            <option value="">{t('products.allCategories')}</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-        </div>
-
-        {hasPermission('products.create') && (
-          <form onSubmit={handleCreateCategory} className="flex items-center gap-2">
-            <input
-              value={newCategoryName}
-              onChange={(e) => setNewCategoryName(e.target.value)}
-              placeholder={t('products.newCatPlaceholder')}
-              className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-            />
-            <button type="submit" disabled={creatingCat} className="px-3 py-1.5 text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-50 whitespace-nowrap">
-              {creatingCat ? t('common.saving') : t('products.addCategory')}
+      {/* Clickable Stock Lifecycle Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          {
+            key: 'in_stock',
+            label: t('products.tabInStock'),
+            count: counts.in_stock,
+            hint: t('products.inStockSummaryHint'),
+            accent: 'text-emerald-700 dark:text-emerald-400',
+          },
+          {
+            key: 'low_stock',
+            label: t('products.tabLowStock'),
+            count: counts.low_stock,
+            hint: t('products.lowStockSummaryHint'),
+            accent: counts.low_stock > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-800 dark:text-slate-200',
+          },
+          {
+            key: 'sold_out',
+            label: t('products.tabSoldOut'),
+            count: counts.sold_out,
+            hint: t('products.soldOutSummaryHint'),
+            accent: counts.sold_out > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200',
+          },
+          {
+            key: 'archived',
+            label: t('products.tabArchived'),
+            count: counts.archived,
+            hint: t('products.archivedSummaryHint'),
+            accent: 'text-slate-700 dark:text-slate-300',
+          },
+        ].map((card, idx) => {
+          const active = stockTab === card.key;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => handleTabChange(active ? 'all_active' : card.key)}
+              style={{ '--enter-delay': `${idx * 55}ms` }}
+              className={`card-entrance text-left p-4 rounded-xl border transition-all duration-200 hover:-translate-y-0.5 ${
+                active
+                  ? 'bg-sky-50/70 dark:bg-sky-950/35 border-sky-500/60'
+                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-sky-500/40'
+              }`}
+            >
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{card.label}</div>
+              <div className={`text-xl font-bold tabular-nums mt-0.5 ${card.accent}`}>{card.count}</div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{card.hint}</div>
             </button>
-          </form>
-        )}
+          );
+        })}
       </div>
 
-      {/* Product Table */}
+      {/* Filters + Tabs + View Toggle + Quick Category Add */}
+      <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div
+            role="tablist"
+            className="inline-flex flex-wrap gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs"
+          >
+            {[
+              { key: 'all_active', label: t('products.tabAllActive'), count: counts.all_active },
+              { key: 'in_stock', label: t('products.tabInStock'), count: counts.in_stock },
+              { key: 'low_stock', label: t('products.tabLowStock'), count: counts.low_stock },
+              { key: 'sold_out', label: t('products.tabSoldOut'), count: counts.sold_out },
+              { key: 'archived', label: t('products.tabArchived'), count: counts.archived },
+            ].map((tab) => {
+              const selected = stockTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => handleTabChange(tab.key)}
+                  className={`px-2.5 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap tabular-nums ${
+                    selected
+                      ? 'bg-white dark:bg-slate-900 text-[#0B192C] dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs self-start lg:self-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-semibold transition-colors ${
+                viewMode === 'table'
+                  ? 'bg-white dark:bg-slate-900 text-[#0B192C] dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>{t('products.viewTable')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-semibold transition-colors ${
+                viewMode === 'cards'
+                  ? 'bg-white dark:bg-slate-900 text-[#0B192C] dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>{t('products.viewCards')}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex flex-1 items-center gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('products.searchPlaceholder')}
+                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              />
+            </div>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              <option value="">{t('products.allCategories')}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {hasPermission('products.create') && (
+            <form onSubmit={handleCreateCategory} className="flex items-center gap-2">
+              <input
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder={t('products.newCatPlaceholder')}
+                className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              />
+              <button type="submit" disabled={creatingCat} className="px-3 py-1.5 text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-50 whitespace-nowrap">
+                {creatingCat ? t('common.saving') : t('products.addCategory')}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      {/* Product Table or TiltCard Grid */}
       {loading ? (
-        <DataSkeleton variant="table" rows={6} cols={8} showFooter />
+        viewMode === 'cards'
+          ? <DataSkeleton variant="cards" count={6} columns={3} />
+          : <DataSkeleton variant="table" rows={6} cols={8} showFooter />
+      ) : viewMode === 'cards' ? (
+        <div className="space-y-4">
+          {productsBox.totalCount === 0 ? (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t('products.empty')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {productsBox.visibleItems.map((p, idx) => {
+                const isSoldOut = p.status === 'active' && Number(p.quantity || 0) <= 0;
+                return (
+                  <TiltCard
+                    as="article"
+                    key={p.id}
+                    enterIndex={idx}
+                    maxTilt={5.5}
+                    className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between hover:border-sky-500/40"
+                  >
+                    <div>
+                      <div className="relative">
+                        <ProductImage
+                          product={p}
+                          className="aspect-[4/3] w-full border-b border-slate-100 dark:border-slate-800"
+                          imgClassName="transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                        <div className="absolute top-2.5 right-2.5">
+                          <StatusBadge status={isSoldOut ? 'sold_out' : p.status} />
+                        </div>
+                      </div>
+                      <div className="p-4 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          <span className="truncate">{p.sku}</span>
+                          <span className={`font-sans font-semibold tabular-nums shrink-0 ${
+                            Number(p.quantity || 0) <= 0
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : Number(p.quantity || 0) <= Number(p.min_stock || 0)
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : 'text-emerald-700 dark:text-emerald-400'
+                          }`}>
+                            {t('pos.leftUnit', { qty: p.quantity })}
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-bold text-[#0B192C] dark:text-white line-clamp-1">{p.name}</h3>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {p.category_name || '—'} · {p.unit}
+                        </div>
+                        <div className="flex items-baseline justify-between pt-2 border-t border-slate-100 dark:border-slate-800 tabular-nums">
+                          <span className="text-sm font-bold text-[#0B192C] dark:text-sky-300">
+                            {formatMoney(p.selling_price, currency)}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {t('products.colPurchase')}: {formatMoney(p.purchase_price, currency)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        {p.status !== 'archived' && hasPermission('inventory.manage') && (
+                          <button
+                            type="button"
+                            onClick={() => openRestock(p)}
+                            className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                          >
+                            <PackagePlus className="w-3.5 h-3.5" />
+                            <span>{t('products.restockBtn')}</span>
+                          </button>
+                        )}
+                        {p.status === 'archived' && hasPermission('products.update') && (
+                          <button
+                            type="button"
+                            disabled={restoringId === p.id}
+                            onClick={() => handleRestore(p.id)}
+                            className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-40"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>{t('products.restoreBtn')}</span>
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        {hasPermission('products.update') && (
+                          <button type="button" onClick={() => openEdit(p)} className="text-sky-700 dark:text-sky-400 hover:underline font-medium">
+                            {t('products.edit')}
+                          </button>
+                        )}
+                        {p.status !== 'archived' && hasPermission('products.delete') && (
+                          <button
+                            type="button"
+                            disabled={archivingId === p.id}
+                            onClick={() => handleArchive(p.id)}
+                            className="text-amber-700 dark:text-amber-400 hover:underline inline-flex items-center disabled:opacity-40"
+                            title={t('common.delete')}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </TiltCard>
+                );
+              })}
+            </div>
+          )}
+          <ViewMoreFooter
+            visibleCount={productsBox.visibleCount}
+            totalCount={productsBox.totalCount}
+            initialLimit={6}
+            expanded={productsBox.expanded}
+            onToggle={productsBox.toggleExpanded}
+            className="rounded-xl border border-slate-200 dark:border-slate-800"
+          />
+        </div>
       ) : (
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
@@ -523,7 +915,9 @@ export default function ProductsPage() {
                 </td>
               </tr>
             ) : (
-              productsBox.visibleItems.map((p) => (
+              productsBox.visibleItems.map((p) => {
+                const isSoldOut = p.status === 'active' && Number(p.quantity || 0) <= 0;
+                return (
                 <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-3">
@@ -559,21 +953,43 @@ export default function ProductsPage() {
                       {p.quantity}
                     </span>
                   </td>
-                  <td className="py-3 px-4"><StatusBadge status={p.status} /></td>
-                  <td className="py-3 px-4 text-right space-x-2">
+                  <td className="py-3 px-4"><StatusBadge status={isSoldOut ? 'sold_out' : p.status} /></td>
+                  <td className="py-3 px-4 text-right whitespace-nowrap space-x-2.5">
+                    {p.status !== 'archived' && hasPermission('inventory.manage') && (
+                      <button
+                        type="button"
+                        onClick={() => openRestock(p)}
+                        className="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold inline-flex items-center gap-1"
+                      >
+                        <PackagePlus className="w-3.5 h-3.5" />
+                        <span>{t('products.restockBtn')}</span>
+                      </button>
+                    )}
+                    {p.status === 'archived' && hasPermission('products.update') && (
+                      <button
+                        type="button"
+                        disabled={restoringId === p.id}
+                        onClick={() => handleRestore(p.id)}
+                        className="text-emerald-700 dark:text-emerald-400 hover:underline font-semibold inline-flex items-center gap-1 disabled:opacity-40"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{t('products.restoreBtn')}</span>
+                      </button>
+                    )}
                     {hasPermission('products.update') && (
                       <button type="button" onClick={() => openEdit(p)} className="text-sky-700 dark:text-sky-400 hover:underline font-medium">
                         {t('products.edit')}
                       </button>
                     )}
-                    {hasPermission('products.delete') && (
+                    {p.status !== 'archived' && hasPermission('products.delete') && (
                       <button type="button" disabled={archivingId === p.id} onClick={() => handleArchive(p.id)} className="text-amber-700 dark:text-amber-400 hover:underline inline-flex items-center disabled:opacity-40" title={t('common.delete')}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
@@ -591,7 +1007,7 @@ export default function ProductsPage() {
       {/* Add/Edit Modal with Multi-Image Gallery */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-xl rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-scale-in">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-xl rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in">
             <h2 className="text-lg font-bold text-[#0B192C] dark:text-slate-100">{editing ? t('products.editModalTitle') : t('products.createModalTitle')}</h2>
             {modalError && (
               <div className="p-2.5 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">
@@ -599,7 +1015,7 @@ export default function ProductsPage() {
               </div>
             )}
             <form onSubmit={handleSaveProduct} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('products.productName')}</label>
                   <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100" />
@@ -610,7 +1026,7 @@ export default function ProductsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('products.barcode')}</label>
                   <input value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono" />
@@ -747,7 +1163,7 @@ export default function ProductsPage() {
       {/* Bulk CSV / XLSX Product Import Modal */}
       {showImportModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-3xl rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-scale-in text-xs">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-3xl rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in text-xs">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-base font-bold text-[#0B192C] dark:text-slate-100">{t('products.bulkImportTitle')}</h2>
@@ -891,6 +1307,88 @@ export default function ProductsPage() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* Quick Restock Modal */}
+      {restockTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-scale-in text-xs">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[#0B192C] dark:text-slate-100">
+                  {t('products.restockModalTitle')}
+                </h2>
+                <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                  {restockTarget.name} · <span className="font-mono">{restockTarget.sku}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRestockTarget(null)}
+                className="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+              >
+                {t('common.close')}
+              </button>
+            </div>
+
+            {restockError && (
+              <div className="p-2.5 text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">
+                {restockError}
+              </div>
+            )}
+
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between">
+              <span className="text-slate-600 dark:text-slate-300">{t('products.currentStockLabel')}</span>
+              <span className="font-bold text-sm tabular-nums text-[#0B192C] dark:text-white">
+                {restockTarget.quantity} {restockTarget.unit}
+              </span>
+            </div>
+
+            <form onSubmit={handleRestock} className="space-y-3">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('products.restockQty')}
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={restockQty}
+                  onChange={(e) => setRestockQty(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('products.restockReason')}
+                </label>
+                <input
+                  value={restockReason}
+                  onChange={(e) => setRestockReason(e.target.value)}
+                  placeholder={t('products.restockReasonPlaceholder')}
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={restocking}
+                  onClick={() => setRestockTarget(null)}
+                  className="px-4 py-2 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={restocking}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold text-white bg-emerald-700 dark:bg-emerald-600 rounded-lg hover:bg-emerald-800 dark:hover:bg-emerald-500 disabled:opacity-60"
+                >
+                  <PackagePlus className="w-3.5 h-3.5" />
+                  <span>{restocking ? t('common.saving') : t('products.applyRestock')}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

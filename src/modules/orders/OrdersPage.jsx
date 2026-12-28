@@ -11,6 +11,7 @@ import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatDateTime, formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
+import { useRealtimeEvents } from '../../hooks/useRealtimeEvents.js';
 
 const ORDER_STATUSES = [
   'pending',
@@ -38,24 +39,26 @@ export default function OrdersPage() {
 
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadOrders = useCallback(async (signal) => {
+  const loadOrders = useCallback(async (signal, opts = {}) => {
+    const silent = Boolean(opts?.silent);
     if (!activeBusinessId) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
+      const reqConfig = signal instanceof AbortSignal ? { signal } : {};
       const [ordRes, prodRes] = await Promise.all([
-        api.get('/orders', { signal }),
-        api.get('/products', { signal }),
+        api.get('/orders', reqConfig),
+        api.get('/products', reqConfig),
       ]);
       setOrders(ordRes.data.orders || []);
       setProducts(prodRes.data.products || []);
       setError('');
     } catch (err) {
-      if (!err.isCanceled) setError(err.message);
+      if (!err.isCanceled && !silent) setError(err.message);
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted && !silent) setLoading(false);
     }
   }, [activeBusinessId]);
 
@@ -69,6 +72,12 @@ export default function OrdersPage() {
     loadOrders(ctrl.signal);
     return () => ctrl.abort();
   }, [loadOrders]);
+
+  useRealtimeEvents(
+    ['order:updated', 'inventory:updated'],
+    () => loadOrders(undefined, { silent: true }),
+    { enabled: Boolean(activeBusinessId), debounceMs: 250 }
+  );
 
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -248,15 +257,15 @@ export default function OrdersPage() {
 
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-scale-in">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in">
             <h2 className="text-base font-bold text-[#0B192C] dark:text-slate-100">{t('orders.modalTitle')}</h2>
             {modalError && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">{modalError}</div>}
             <form onSubmit={handleCreate} className="space-y-3 text-xs">
               <input required placeholder={t('orders.customerNamePlaceholder')} value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
               <input required placeholder={t('orders.customerPhonePlaceholder')} value={form.customer_phone} onChange={(e) => setForm({ ...form, customer_phone: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
               <input placeholder={t('orders.addressPlaceholder')} value={form.delivery_address} onChange={(e) => setForm({ ...form, delivery_address: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-              <div className="grid grid-cols-3 gap-2">
-                <select value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })} className="col-span-2 px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })} className="sm:col-span-2 px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                   {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({formatMoney(p.selling_price, currency)})</option>)}
                 </select>
                 <input required type="number" min="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums" />

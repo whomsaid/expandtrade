@@ -9,6 +9,7 @@ import { env } from '../config/env.js';
 import { authenticate } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/errorHandler.js';
 import { loadMemberPermissions, requireBusinessOrPlatformAdmin, requirePermission } from '../middleware/tenant.js';
+import { getOrCompute } from '../services/cacheService.js';
 import {
   adVideoUpload,
   cleanupMulterFiles,
@@ -340,40 +341,46 @@ router.get('/public/videos', async (req, res, next) => {
     const category = String(req.query.category || '').trim();
     const q = String(req.query.q || '').trim().toLowerCase();
 
-    let sql = `
-      SELECT bv.id, bv.business_id, bv.product_id, bv.title, bv.description,
-             bv.video_mime_type, bv.file_size_bytes, bv.thumbnail_url, bv.is_published, bv.published_at, bv.created_at,
-             COALESCE(b.name, 'BizTrade Africa') AS business_name, b.slug AS business_slug, b.category AS business_category,
-             b.logo_url AS business_logo, b.district AS business_district, b.country AS business_country,
-             COALESCE(b.currency_code, 'RWF') AS currency_code,
-             p.name AS product_name, p.selling_price AS product_price
-      FROM business_videos bv
-      LEFT JOIN businesses b ON b.id = bv.business_id
-      LEFT JOIN products p ON p.id = bv.product_id
-      WHERE bv.is_published = 1
-        AND (
-          bv.business_id IS NULL
-          OR (b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL)
-        )
-    `;
-    const params = [];
+    const cacheKey = `public:videos:${businessId && !Number.isNaN(businessId) ? businessId : ''}:${category}:${q}`;
+    const videos = await getOrCompute(cacheKey, 15_000, async () => {
+      let sql = `
+        SELECT bv.id, bv.business_id, bv.product_id, bv.title, bv.description,
+               bv.video_mime_type, bv.file_size_bytes, bv.thumbnail_url, bv.is_published, bv.published_at, bv.created_at,
+               COALESCE(b.name, 'BizTrade Africa') AS business_name, b.slug AS business_slug, b.category AS business_category,
+               b.logo_url AS business_logo, b.district AS business_district, b.country AS business_country,
+               COALESCE(b.currency_code, 'RWF') AS currency_code,
+               p.name AS product_name, p.selling_price AS product_price
+        FROM business_videos bv
+        LEFT JOIN businesses b ON b.id = bv.business_id
+        LEFT JOIN products p ON p.id = bv.product_id
+        WHERE bv.is_published = 1
+          AND (
+            bv.business_id IS NULL
+            OR (b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL)
+          )
+      `;
+      const params = [];
 
-    if (businessId && !Number.isNaN(businessId)) {
-      sql += ' AND bv.business_id = ?';
-      params.push(businessId);
-    }
-    if (category) {
-      sql += ' AND b.category = ?';
-      params.push(category);
-    }
-    if (q) {
-      sql += ` AND (LOWER(bv.title) LIKE ? OR LOWER(COALESCE(bv.description, '')) LIKE ? OR LOWER(COALESCE(b.name, 'biztrade africa')) LIKE ? OR LOWER(COALESCE(p.name, '')) LIKE ?)`;
-      params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
-    }
+      if (businessId && !Number.isNaN(businessId)) {
+        sql += ' AND bv.business_id = ?';
+        params.push(businessId);
+      }
+      if (category) {
+        sql += ' AND b.category = ?';
+        params.push(category);
+      }
+      if (q) {
+        sql += ` AND (LOWER(bv.title) LIKE ? OR LOWER(COALESCE(bv.description, '')) LIKE ? OR LOWER(COALESCE(b.name, 'biztrade africa')) LIKE ? OR LOWER(COALESCE(p.name, '')) LIKE ?)`;
+        params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+      }
 
-    sql += ' ORDER BY COALESCE(bv.published_at, bv.created_at) DESC, bv.id DESC LIMIT 40';
-    const rows = await query(sql, params);
-    res.json({ videos: rows.map(formatVideoRow) });
+      sql += ' ORDER BY COALESCE(bv.published_at, bv.created_at) DESC, bv.id DESC LIMIT 40';
+      const rows = await query(sql, params);
+      return rows.map(formatVideoRow);
+    });
+
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=45');
+    res.json({ videos });
   } catch (err) {
     next(err);
   }

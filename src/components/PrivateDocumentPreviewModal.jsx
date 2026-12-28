@@ -86,7 +86,7 @@ export default function PrivateDocumentPreviewModal({ document: doc, onClose }) 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 dark:bg-black/80 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-up">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-4xl w-full max-h-[90dvh] flex flex-col overflow-hidden animate-fade-up">
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="text-sm font-bold text-slate-900 dark:text-white truncate">

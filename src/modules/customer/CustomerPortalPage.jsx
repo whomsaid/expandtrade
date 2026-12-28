@@ -32,10 +32,12 @@ import UserAvatar from '../../components/UserAvatar.jsx';
 import VideoAdPlayer from '../../components/VideoAdPlayer.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
+import ProductImage from '../../components/ProductImage.jsx';
 import { api } from '../../services/api.js';
 import { formatDate, formatDateTime, formatMoney } from '../../utils/format.js';
 import { sortNewestFirst, useExpandableList } from '../../utils/listOrder.js';
 import { prefetchRoute } from '../../utils/routePrefetch.js';
+import { usePublicCatalogRealtime, useRealtimeEvents } from '../../hooks/useRealtimeEvents.js';
 
 const TABS = [
   { id: 'businesses', labelKey: 'customerPortal.tabBusinesses', icon: Store },
@@ -79,6 +81,15 @@ export default function CustomerPortalPage() {
     otp_code: '',
     devOtpPreview: '',
   });
+  const [emailOtpSecondsLeft, setEmailOtpSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    if (emailOtpSecondsLeft <= 0) return undefined;
+    const timer = setInterval(() => {
+      setEmailOtpSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [emailOtpSecondsLeft > 0]);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -192,6 +203,20 @@ export default function CustomerPortalPage() {
       }
     };
   }, [loadPublicDirectory]);
+
+  useRealtimeEvents(
+    ['order:updated'],
+    () => {
+      loadAccountPortalData();
+      refreshNotifications();
+    },
+    { enabled: Boolean(user?.id), debounceMs: 250 }
+  );
+
+  usePublicCatalogRealtime(
+    () => loadPublicDirectory(),
+    { debounceMs: 450 }
+  );
 
   const openApplicationDetail = useCallback(async (appId) => {
     setLoadingAppDetail(true);
@@ -311,8 +336,10 @@ export default function CustomerPortalPage() {
       setEmailChange((prev) => ({
         ...prev,
         step: 'verify',
+        otp_code: '',
         devOtpPreview: data.devOtpPreview || '',
       }));
+      setEmailOtpSecondsLeft(Number(data.expiresInSeconds || 300));
       setNotice(data.message);
     } catch (err) {
       setError(err.message);
@@ -330,6 +357,7 @@ export default function CustomerPortalPage() {
       });
       await refreshMe();
       setEmailChange({ open: false, step: 'request', new_email: '', current_password: '', otp_code: '', devOtpPreview: '' });
+      setEmailOtpSecondsLeft(0);
       setNotice(data.message);
     } catch (err) {
       setError(err.message);
@@ -633,10 +661,24 @@ export default function CustomerPortalPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {businessesBox.visibleItems.map((b) => (
                     <div key={b.id} className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
+                      <div className="space-y-2.5">
                         <div className="font-bold text-sm text-slate-900 dark:text-white">{b.name}</div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">{b.category} · {b.district}, {b.country}</div>
                         {b.description && <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{b.description}</p>}
+                        {Array.isArray(b.preview_products) && b.preview_products.length > 0 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
+                            {b.preview_products.slice(0, 4).map((prod) => (
+                              <Link
+                                key={prod.id}
+                                to={`/businesses/${b.slug}?q=${encodeURIComponent(prod.name)}`}
+                                title={prod.name}
+                                className="block rounded-md overflow-hidden border border-slate-200 dark:border-slate-700"
+                              >
+                                <ProductImage product={prod} alt={prod.name} className="aspect-[4/3] w-full" />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                         <span className="text-slate-500 dark:text-slate-400 tabular-nums">{t('customerPortal.publishedItemsCount', { count: b.product_count })}</span>
@@ -997,21 +1039,50 @@ export default function CustomerPortalPage() {
                         </form>
                       ) : (
                         <form onSubmit={handleVerifyEmailChange} className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">{emailChange.new_email}</span>
+                            {emailOtpSecondsLeft > 0 ? (
+                              <span className="font-mono font-semibold tabular-nums text-sky-700 dark:text-sky-300">
+                                {`${String(Math.floor(emailOtpSecondsLeft / 60)).padStart(2, '0')}:${String(emailOtpSecondsLeft % 60).padStart(2, '0')}`}
+                              </span>
+                            ) : (
+                              <span className="font-medium text-rose-700 dark:text-rose-400">
+                                {t('auth.otpExpiredNotice', { defaultValue: 'Code expired' })}
+                              </span>
+                            )}
+                          </div>
                           {emailChange.devOtpPreview && (
-                            <div className="p-2 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200">
-                              {t('customerPortal.otpPreview')} <span className="font-mono font-bold">{emailChange.devOtpPreview}</span>
+                            <div className="p-2.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200 flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                {t('customerPortal.otpPreview')} <span className="font-mono font-bold tracking-wider">{emailChange.devOtpPreview}</span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setEmailChange((prev) => ({ ...prev, otp_code: prev.devOtpPreview }))}
+                                className="px-2 py-0.5 text-[11px] font-semibold bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 rounded hover:bg-sky-100 dark:hover:bg-slate-700"
+                              >
+                                {t('auth.useCodeBtn', { defaultValue: 'Use code' })}
+                              </button>
                             </div>
                           )}
                           <input
                             required
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
                             placeholder={t('customerPortal.otpPlaceholder')}
                             value={emailChange.otp_code}
-                            onChange={(e) => setEmailChange({ ...emailChange, otp_code: e.target.value })}
-                            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg font-mono"
+                            onChange={(e) => setEmailChange({ ...emailChange, otp_code: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                            className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg font-mono tracking-widest tabular-nums"
                           />
-                          <button type="submit" className="px-3 py-1.5 font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg">
-                            {t('customerPortal.verifySaveEmail')}
-                          </button>
+                          <div className="flex gap-2">
+                            <button type="submit" disabled={emailOtpSecondsLeft <= 0} className="px-3 py-1.5 font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg disabled:opacity-60">
+                              {t('customerPortal.verifySaveEmail')}
+                            </button>
+                            <button type="button" onClick={() => { setEmailOtpSecondsLeft(0); setEmailChange((prev) => ({ ...prev, step: 'request', otp_code: '', devOtpPreview: '' })); }} className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg">
+                              {t('common.back')}
+                            </button>
+                          </div>
                         </form>
                       )}
                     </div>
@@ -1231,7 +1302,7 @@ export default function CustomerPortalPage() {
       {/* Customer Application Inspection Modal */}
       {(loadingAppDetail || selectedAppDetail) && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 dark:bg-black/75 p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-up text-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-4xl w-full max-h-[90dvh] flex flex-col overflow-hidden animate-fade-up text-xs">
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
               {selectedAppDetail ? (
                 <div className="space-y-0.5 min-w-0">

@@ -3,6 +3,8 @@ import { Mail, MapPin, Phone } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { usePlatformConfig } from '../context/PlatformConfigContext.jsx';
 import BrandLogo from './BrandLogo.jsx';
+import WhatsAppContactButton from './WhatsAppContactButton.jsx';
+import { formatPhoneDisplay } from '../utils/phone.js';
 
 import { prefetchRoute } from '../utils/routePrefetch.js';
 
@@ -17,9 +19,13 @@ export default function PublicFooter() {
     { label: 'Facebook', url: config.social_facebook_url },
   ].filter((item) => Boolean(item.url && item.url.trim()));
 
+  const whatsappEnabled =
+    String(config.support_phone_on_whatsapp) === '1' ||
+    config.support_phone_on_whatsapp === true;
+
   return (
     <footer className="bg-[#0B192C] text-slate-300 border-t border-slate-800">
-      <div className="max-w-7xl mx-auto px-6 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 sm:gap-10">
         <div className="lg:col-span-4 space-y-3.5">
           <Link to="/" onMouseEnter={() => prefetchRoute('/')} className="inline-block text-lg font-bold text-white tracking-tight">
             <BrandLogo
@@ -44,9 +50,23 @@ export default function PublicFooter() {
               </a>
             </div>
             {config.support_phone && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                <span className="tabular-nums">{config.support_phone}</span>
+                <a
+                  href={`tel:${String(config.support_phone).replace(/\s+/g, '')}`}
+                  className="tabular-nums hover:text-white transition-colors"
+                >
+                  {formatPhoneDisplay(config.support_phone)}
+                </a>
+                {whatsappEnabled && (
+                  <WhatsAppContactButton
+                    phone={config.support_phone}
+                    available
+                    prefillText={`Hello ${config.platform_name || 'BizTrade Africa'}, I would like to learn more.`}
+                    label={t('whatsapp.chatOnWhatsApp')}
+                    className="!bg-emerald-950/70 !text-emerald-300 !border-emerald-700/70 hover:!bg-emerald-900/70 !py-1 !px-2 !text-[11px]"
+                  />
+                )}
               </div>
             )}
           </div>
@@ -103,7 +123,7 @@ export default function PublicFooter() {
       </div>
 
       <div className="border-t border-slate-800">
-        <div className="max-w-7xl mx-auto px-6 py-5 grid grid-cols-1 md:grid-cols-3 items-center gap-3 text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] grid grid-cols-1 md:grid-cols-3 items-center gap-3 text-xs text-slate-500">
           <span className="text-center md:text-left">
             © {new Date().getFullYear()} {config.platform_name || 'BizTrade Africa'}. {t('common.allRightsReserved')}
           </span>

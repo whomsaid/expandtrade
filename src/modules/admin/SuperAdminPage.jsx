@@ -33,9 +33,12 @@ import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import { AFRICAN_COUNTRIES, BUSINESS_CATEGORIES, formatDate, formatDateTime, formatMoney } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
+import GlobalPhoneInput from '../../components/GlobalPhoneInput.jsx';
+import WhatsAppContactButton from '../../components/WhatsAppContactButton.jsx';
 import { lazyWithRetry } from '../../utils/lazyWithRetry.js';
 
 const DiagnosticsPanel = lazyWithRetry(() => import('./DiagnosticsPanel.jsx'));
+const SeederPanel = lazyWithRetry(() => import('./SeederPanel.jsx'));
 
 const TABS = [
   { id: 'activities', labelKey: 'superAdmin.tabActivities', icon: Activity },
@@ -45,6 +48,7 @@ const TABS = [
   { id: 'support', labelKey: 'superAdmin.tabSupport', icon: LifeBuoy },
   { id: 'diagnostics', labelKey: 'superAdmin.tabDiagnostics', icon: Gauge },
   { id: 'monitoring', labelKey: 'superAdmin.tabMonitoring', icon: CheckCircle2 },
+  { id: 'seeder', labelKey: 'superAdmin.tabSeeder', icon: Database },
   { id: 'settings', labelKey: 'superAdmin.tabSettings', icon: Settings },
   { id: 'credentials', labelKey: 'superAdmin.tabCredentials', icon: KeyRound },
 ];
@@ -1840,6 +1844,18 @@ export default function SuperAdminPage() {
         </Suspense>
       )}
 
+      {/* TAB 6C: Super Admin Managed Test Seeder */}
+      {tab === 'seeder' && (
+        <Suspense fallback={<DataSkeleton variant="diagnostics" />}>
+          <SeederPanel
+            onNotify={showFlash}
+            onError={setError}
+            onOpenWorkspace={handleOpenWorkspace}
+            onMutated={loadOverview}
+          />
+        </Suspense>
+      )}
+
       {/* TAB 7: Full System Settings & Development Mode */}
       {tab === 'settings' && (
         <div className="space-y-6 max-w-4xl">
@@ -2058,14 +2074,74 @@ export default function SuperAdminPage() {
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 />
               </div>
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('superAdmin.supportPhone')}</label>
-                <input
-                  value={platformSettings.support_phone || ''}
-                  onChange={(e) => setPlatformSettings({ ...platformSettings, support_phone: e.target.value })}
-                  placeholder="+250788..."
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
+              <div className="sm:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div>
+                  <label htmlFor="platform-support-phone" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('superAdmin.supportPhone')}
+                  </label>
+                  <GlobalPhoneInput
+                    id="platform-support-phone"
+                    size="sm"
+                    value={platformSettings.support_phone || ''}
+                    countryIso={platformSettings.support_phone_country || 'RW'}
+                    onCountryChange={(iso) =>
+                      setPlatformSettings((prev) => ({ ...prev, support_phone_country: iso }))
+                    }
+                    onChange={(e164, country) =>
+                      setPlatformSettings((prev) => ({
+                        ...prev,
+                        support_phone: e164,
+                        support_phone_country: country?.iso || prev.support_phone_country || 'RW',
+                      }))
+                    }
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    {t('superAdmin.supportPhoneCountryHint')}
+                  </p>
+                </div>
+
+                <div className="md:pt-5 space-y-2">
+                  <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 cursor-pointer hover:border-emerald-500/50 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={
+                        platformSettings.support_phone_on_whatsapp === '1' ||
+                        platformSettings.support_phone_on_whatsapp === true
+                      }
+                      onChange={(e) =>
+                        setPlatformSettings((prev) => ({
+                          ...prev,
+                          support_phone_on_whatsapp: e.target.checked ? '1' : '0',
+                        }))
+                      }
+                      className="mt-0.5 shrink-0"
+                    />
+                    <span className="space-y-0.5">
+                      <span className="block font-semibold text-slate-800 dark:text-slate-100">
+                        {t('superAdmin.supportPhoneOnWhatsapp')}
+                      </span>
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        {platformSettings.support_phone_on_whatsapp === '1' ||
+                        platformSettings.support_phone_on_whatsapp === true
+                          ? t('superAdmin.supportPhoneWhatsappPreview')
+                          : t('superAdmin.supportPhoneWhatsappHidden')}
+                      </span>
+                    </span>
+                  </label>
+
+                  {(platformSettings.support_phone_on_whatsapp === '1' ||
+                    platformSettings.support_phone_on_whatsapp === true) &&
+                    platformSettings.support_phone && (
+                      <div className="flex items-center gap-2 pl-1">
+                        <WhatsAppContactButton
+                          phone={platformSettings.support_phone}
+                          available
+                          prefillText={`Hello ${platformSettings.platform_name || 'BizTrade Africa'}, I need assistance.`}
+                          label={t('whatsapp.chatWithSupport')}
+                        />
+                      </div>
+                    )}
+                </div>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('superAdmin.officeLocation')}</label>

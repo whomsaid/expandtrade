@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CreditCard, Printer, RotateCcw, Search } from 'lucide-react';
+import { CreditCard, Download, Printer, RotateCcw, Search } from 'lucide-react';
 import { api } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import ReceiptModal from '../../components/ReceiptModal.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue.js';
 import { formatDateTime, formatMoney, getPaymentMethodLabel, PAYMENT_METHOD_LABELS } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
+import { useRealtimeEvents } from '../../hooks/useRealtimeEvents.js';
+
+function csvCell(value) {
+  const raw = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
 
 export default function SalesPage() {
   const { t } = useTranslation();
@@ -29,28 +37,30 @@ export default function SalesPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
+  const debouncedSearch = useDebouncedValue(search, 250);
   const currency = workspace?.business?.currency_code || 'RWF';
   const salesBox = useExpandableList(sales, { initialLimit: 6, sortNewest: true });
 
-  const loadSales = useCallback(async (signal) => {
+  const loadSales = useCallback(async (signal, opts = {}) => {
+    const silent = Boolean(opts?.silent);
     if (!activeBusinessId) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const { data } = await api.get('/sales', {
-        params: { search, payment_status: paymentFilter },
-        signal,
+        params: { search: debouncedSearch, payment_status: paymentFilter },
+        ...(signal instanceof AbortSignal ? { signal } : {}),
       });
       setSales(data.sales || []);
       setError('');
     } catch (err) {
-      if (!err.isCanceled) setError(err.message);
+      if (!err.isCanceled && !silent) setError(err.message);
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted && !silent) setLoading(false);
     }
-  }, [activeBusinessId, activeBranchId, search, paymentFilter]);
+  }, [activeBusinessId, activeBranchId, debouncedSearch, paymentFilter]);
 
   useEffect(() => {
     const q = searchParams.get('q');
@@ -62,6 +72,12 @@ export default function SalesPage() {
     loadSales(ctrl.signal);
     return () => ctrl.abort();
   }, [loadSales]);
+
+  useRealtimeEvents(
+    ['sale:created', 'sale:updated', 'sale:refunded', 'shift:updated'],
+    () => loadSales(undefined, { silent: true }),
+    { enabled: Boolean(activeBusinessId), debounceMs: 250 }
+  );
 
   const handleOpenReceipt = async (saleId) => {
     try {
@@ -107,11 +123,58 @@ export default function SalesPage() {
     }
   };
 
+  const handleExportCsv = () => {
+    if (sales.length === 0) return;
+    const headers = [
+      t('sales.colReference'),
+      t('sales.colDate'),
+      t('sales.colBranch'),
+      t('sales.colCustomer'),
+      t('sales.colTotal'),
+      t('sales.colPaid'),
+      t('sales.colBalance'),
+      t('sales.colPayment'),
+      t('sales.colStatus'),
+    ];
+    const rows = sales.map((s) => [
+      s.reference_number,
+      formatDateTime(s.created_at),
+      s.branch_name || '',
+      s.customer_name || t('sales.walkIn'),
+      s.total_amount,
+      s.amount_paid,
+      s.balance_due,
+      s.payment_status,
+      s.sale_status,
+    ]);
+    const csv = `\uFEFF${[headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `biztrade-sales-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-[#0B192C] dark:text-slate-100">{t('sales.title')}</h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{t('sales.subtitle')}</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-[#0B192C] dark:text-slate-100">{t('sales.title')}</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t('sales.subtitle')}</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={loading || sales.length === 0}
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 self-start sm:self-auto cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t('sales.exportCsv')}</span>
+        </button>
       </div>
 
       {error && <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">{error}</div>}

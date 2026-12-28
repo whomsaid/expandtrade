@@ -9,12 +9,14 @@ import {
   Boxes,
   Briefcase,
   Building2,
+  CheckSquare,
   ClipboardList,
   Compass,
   CreditCard,
   FileSpreadsheet,
   GitBranch,
   LayoutDashboard,
+  MessageSquare,
   Package,
   Receipt,
   Search,
@@ -33,6 +35,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { formatMoney } from '../utils/format.js';
 import { prefetchRoute } from '../utils/routePrefetch.js';
+import ProductImage from './ProductImage.jsx';
 import {
   buildPlatformCatalog,
   detectBizTradeQueryIntent,
@@ -61,6 +64,8 @@ const ICON_MAP = {
   'git-branch': GitBranch,
   video: Video,
   clipboard: ClipboardList,
+  'check-square': CheckSquare,
+  'message-square': MessageSquare,
   'file-spreadsheet': FileSpreadsheet,
   bot: Bot,
   settings: Settings,
@@ -204,6 +209,7 @@ export default function QuickSearchModal({ open, onClose }) {
           to: `/businesses/${p.business_slug}?q=${encodeURIComponent(p.name)}`,
           group: t('nav.products'),
           iconKey: 'package',
+          productPreview: p,
         });
       });
       (d.jobs || []).forEach((j) => {
@@ -227,6 +233,7 @@ export default function QuickSearchModal({ open, onClose }) {
           to: `/app/products?q=${encodeURIComponent(p.sku || p.name)}`,
           group: t('nav.products'),
           iconKey: 'package',
+          productPreview: p,
         });
       });
       (r.customers || []).forEach((c) => {
@@ -397,9 +404,17 @@ export default function QuickSearchModal({ open, onClose }) {
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sky-700 dark:text-sky-400 shrink-0">
-                      <Icon className="w-4 h-4" />
-                    </div>
+                    {item.productPreview ? (
+                      <ProductImage
+                        product={item.productPreview}
+                        alt={item.label}
+                        className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sky-700 dark:text-sky-400 shrink-0">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <div className="text-xs font-semibold truncate">
                         <HighlightedText text={item.label} query={queryText} />

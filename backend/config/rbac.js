@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { execute, query, queryOne } from './db.js';
 import { env } from './env.js';
+import { ensureInitialTestSeederIfEnabled } from '../services/seederService.js';
 
 export const ALL_PERMISSIONS = [
   { key: 'dashboard.view', module: 'dashboard', desc: 'View business dashboard metrics' },
@@ -151,7 +152,15 @@ export async function seedCoreRbacAndPlans() {
     ['enterprise', 'Enterprise', 'Regional retail chains & multi-country groups', 180000, 1800000, 250, 100, 100000, 102400, 10000, 1, 1],
   ];
 
-  const existingPlanRows = await query('SELECT code FROM subscription_plans');
+  const [existingPlanRows, existingPermRows, existingRoleRows, existingRolePermRows, existingSettingRows] =
+    await Promise.all([
+      query('SELECT code FROM subscription_plans'),
+      query('SELECT id, perm_key FROM permissions'),
+      query('SELECT id, code FROM roles'),
+      query('SELECT role_id, permission_id FROM role_permissions'),
+      query('SELECT setting_key, setting_value FROM platform_settings'),
+    ]);
+
   const existingPlans = new Set(existingPlanRows.map((r) => r.code));
   for (const p of plans) {
     if (!existingPlans.has(p[0])) {
@@ -164,7 +173,6 @@ export async function seedCoreRbacAndPlans() {
     }
   }
 
-  const existingPermRows = await query('SELECT id, perm_key FROM permissions');
   const permIdByKey = new Map(existingPermRows.map((r) => [r.perm_key, r.id]));
   for (const perm of ALL_PERMISSIONS) {
     if (!permIdByKey.has(perm.key)) {
@@ -176,9 +184,7 @@ export async function seedCoreRbacAndPlans() {
     }
   }
 
-  const existingRoleRows = await query('SELECT id, code FROM roles');
   const roleIdByCode = new Map(existingRoleRows.map((r) => [r.code, r.id]));
-  const existingRolePermRows = await query('SELECT role_id, permission_id FROM role_permissions');
   const rolePermSet = new Set(existingRolePermRows.map((r) => `${r.role_id}:${r.permission_id}`));
 
   for (const roleDef of ROLE_DEFINITIONS) {
@@ -211,6 +217,8 @@ export async function seedCoreRbacAndPlans() {
     ['platform_logo_url', ''],
     ['support_email', 'allofme140@gmail.com'],
     ['support_phone', ''],
+    ['support_phone_country', 'RW'],
+    ['support_phone_on_whatsapp', '0'],
     ['platform_location', 'KN 4 Ave, Kigali, Rwanda'],
     ['social_facebook_url', ''],
     ['social_instagram_url', ''],
@@ -259,25 +267,42 @@ export async function seedCoreRbacAndPlans() {
     ['api_rate_limit_rpm', '1200'],
     ['audit_log_retention_days', '365'],
     ['auto_backup_enabled', '1'],
+    ['test_seeder_auto_bootstrap', '1'],
   ];
-  const existingSettingRows = await query('SELECT setting_key FROM platform_settings');
-  const existingSettings = new Set(existingSettingRows.map((r) => r.setting_key));
+  const existingSettingsMap = new Map(existingSettingRows.map((r) => [r.setting_key, r.setting_value]));
   for (const [key, val] of defaultSettings) {
-    if (!existingSettings.has(key)) {
+    if (!existingSettingsMap.has(key)) {
       await execute('INSERT INTO platform_settings (setting_key, setting_value) VALUES (?, ?)', [key, val]);
     }
   }
 
-  // Safely migrate legacy default brand strings without overwriting custom Super Admin settings
-  await execute(
-    `UPDATE platform_settings SET setting_value = 'BizTrade Africa' WHERE setting_key = 'platform_name' AND setting_value = 'BizFlow Africa'`
-  );
-  await execute(
-    `UPDATE platform_settings SET setting_value = 'allofme140@gmail.com' WHERE setting_key = 'support_email' AND setting_value IN ('support@bizflow.africa', 'support@biztrade.africa')`
-  );
-  await execute(
-    `UPDATE business_settings SET receipt_footer = 'Powered by BizTrade Africa' WHERE receipt_footer = 'Powered by BizFlow Africa'`
-  );
+  // Safely migrate legacy default brand strings only when needed
+  const migrationTasks = [];
+  if (existingSettingsMap.get('platform_name') === 'BizFlow Africa') {
+    migrationTasks.push(
+      execute(
+        `UPDATE platform_settings SET setting_value = 'BizTrade Africa' WHERE setting_key = 'platform_name' AND setting_value = 'BizFlow Africa'`
+      )
+    );
+  }
+  const supportEmailVal = existingSettingsMap.get('support_email');
+  if (supportEmailVal === 'support@bizflow.africa' || supportEmailVal === 'support@biztrade.africa') {
+    migrationTasks.push(
+      execute(
+        `UPDATE platform_settings SET setting_value = 'allofme140@gmail.com' WHERE setting_key = 'support_email' AND setting_value IN ('support@bizflow.africa', 'support@biztrade.africa')`
+      )
+    );
+  }
+  if (existingSettingRows.length === 0 || existingSettingsMap.get('platform_name') === 'BizFlow Africa') {
+    migrationTasks.push(
+      execute(
+        `UPDATE business_settings SET receipt_footer = 'Powered by BizTrade Africa' WHERE receipt_footer = 'Powered by BizFlow Africa'`
+      )
+    );
+  }
+  if (migrationTasks.length > 0) {
+    await Promise.all(migrationTasks);
+  }
 }
 
 export async function ensureSuperAdmin() {
@@ -285,19 +310,38 @@ export async function ensureSuperAdmin() {
   const targetPassword = (env.superAdmin.password || '').trim();
 
   if (targetEmail) {
-    const existing = await queryOne('SELECT id, is_platform_admin FROM users WHERE email = ?', [targetEmail]);
+    const existing = await queryOne(
+      'SELECT id, full_name, phone, password_hash, is_email_verified, is_active, is_platform_admin FROM users WHERE email = ?',
+      [targetEmail]
+    );
     if (existing) {
+      let needsUpdate =
+        !existing.is_platform_admin || !existing.is_active || !existing.is_email_verified;
+      let nextHash = null;
       if (targetPassword) {
-        const hash = await bcrypt.hash(targetPassword, 10);
-        await execute(
-          'UPDATE users SET full_name = ?, phone = ?, password_hash = ?, is_email_verified = 1, is_active = 1, is_platform_admin = 1 WHERE id = ?',
-          [env.superAdmin.name, env.superAdmin.phone, hash, existing.id]
-        );
-      } else {
-        await execute(
-          'UPDATE users SET is_email_verified = 1, is_active = 1, is_platform_admin = 1 WHERE id = ?',
-          [existing.id]
-        );
+        const matches = await bcrypt.compare(targetPassword, existing.password_hash || '').catch(() => false);
+        if (!matches || existing.full_name !== env.superAdmin.name || existing.phone !== env.superAdmin.phone) {
+          needsUpdate = true;
+          if (!matches) nextHash = await bcrypt.hash(targetPassword, 10);
+        }
+      }
+      if (needsUpdate) {
+        if (nextHash) {
+          await execute(
+            'UPDATE users SET full_name = ?, phone = ?, password_hash = ?, is_email_verified = 1, is_active = 1, is_platform_admin = 1 WHERE id = ?',
+            [env.superAdmin.name, env.superAdmin.phone, nextHash, existing.id]
+          );
+        } else if (targetPassword) {
+          await execute(
+            'UPDATE users SET full_name = ?, phone = ?, is_email_verified = 1, is_active = 1, is_platform_admin = 1 WHERE id = ?',
+            [env.superAdmin.name, env.superAdmin.phone, existing.id]
+          );
+        } else {
+          await execute(
+            'UPDATE users SET is_email_verified = 1, is_active = 1, is_platform_admin = 1 WHERE id = ?',
+            [existing.id]
+          );
+        }
       }
       const pa = await queryOne('SELECT id FROM platform_admins WHERE user_id = ?', [existing.id]);
       if (!pa) {
@@ -328,34 +372,31 @@ export async function ensureSuperAdmin() {
 }
 
 export async function removeLegacySeedAccounts() {
-  const seedSlugs = ['kigali-tech-trading', 'nyabugogo-pharmacy'];
-  for (const slug of seedSlugs) {
-    const biz = await queryOne('SELECT id FROM businesses WHERE slug = ?', [slug]);
-    if (biz) {
-      const saleRows = await query('SELECT id FROM sales WHERE business_id = ?', [biz.id]);
-      for (const s of saleRows) {
-        await execute('DELETE FROM refunds WHERE sale_id = ?', [s.id]);
-        await execute('DELETE FROM receipts WHERE sale_id = ?', [s.id]);
-        await execute('DELETE FROM sale_items WHERE sale_id = ?', [s.id]);
-      }
-      await execute('DELETE FROM payments WHERE business_id = ?', [biz.id]);
-      await execute('DELETE FROM sales WHERE business_id = ?', [biz.id]);
-      await execute('DELETE FROM expenses WHERE business_id = ?', [biz.id]);
-      await execute('DELETE FROM tasks WHERE business_id = ?', [biz.id]);
-      await execute('DELETE FROM announcements WHERE business_id = ?', [biz.id]);
-      await execute('DELETE FROM activity_logs WHERE business_id = ?', [biz.id]);
-      await execute('DELETE FROM businesses WHERE id = ?', [biz.id]);
+  const [legacyBusinesses, legacyUsers] = await Promise.all([
+    query(`SELECT id FROM businesses WHERE slug IN ('kigali-tech-trading', 'nyabugogo-pharmacy')`),
+    query(`SELECT id FROM users WHERE email IN ('owner@kigalitech.rw', 'cashier@kigalitech.rw', 'owner@nyabugogopharma.rw')`),
+  ]);
+
+  for (const biz of legacyBusinesses) {
+    const saleRows = await query('SELECT id FROM sales WHERE business_id = ?', [biz.id]);
+    for (const s of saleRows) {
+      await execute('DELETE FROM refunds WHERE sale_id = ?', [s.id]);
+      await execute('DELETE FROM receipts WHERE sale_id = ?', [s.id]);
+      await execute('DELETE FROM sale_items WHERE sale_id = ?', [s.id]);
     }
+    await execute('DELETE FROM payments WHERE business_id = ?', [biz.id]);
+    await execute('DELETE FROM sales WHERE business_id = ?', [biz.id]);
+    await execute('DELETE FROM expenses WHERE business_id = ?', [biz.id]);
+    await execute('DELETE FROM tasks WHERE business_id = ?', [biz.id]);
+    await execute('DELETE FROM announcements WHERE business_id = ?', [biz.id]);
+    await execute('DELETE FROM activity_logs WHERE business_id = ?', [biz.id]);
+    await execute('DELETE FROM businesses WHERE id = ?', [biz.id]);
   }
 
-  const seedEmails = ['owner@kigalitech.rw', 'cashier@kigalitech.rw', 'owner@nyabugogopharma.rw'];
-  for (const email of seedEmails) {
-    const u = await queryOne('SELECT id FROM users WHERE email = ?', [email]);
-    if (u) {
-      await execute('DELETE FROM notifications WHERE user_id = ?', [u.id]);
-      await execute('DELETE FROM notification_preferences WHERE user_id = ?', [u.id]);
-      await execute('DELETE FROM users WHERE id = ?', [u.id]);
-    }
+  for (const u of legacyUsers) {
+    await execute('DELETE FROM notifications WHERE user_id = ?', [u.id]);
+    await execute('DELETE FROM notification_preferences WHERE user_id = ?', [u.id]);
+    await execute('DELETE FROM users WHERE id = ?', [u.id]);
   }
 }
 
@@ -366,6 +407,7 @@ export function ensureSeededOnce() {
       await seedCoreRbacAndPlans();
       await removeLegacySeedAccounts();
       await ensureSuperAdmin();
+      await ensureInitialTestSeederIfEnabled();
     })().catch((err) => {
       seedOncePromise = null;
       throw err;

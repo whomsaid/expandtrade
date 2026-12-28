@@ -19,7 +19,7 @@ import {
 import PublicHeader from '../components/PublicHeader.jsx';
 import PublicFooter from '../components/PublicFooter.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
-import { buildBreadcrumbJsonLd, setDynamicSeo } from '../components/RouteSeoManager.jsx';
+import { buildBreadcrumbJsonLd, setDynamicSeo, truncateMeta } from '../components/RouteSeoManager.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { formatDate, formatMoney } from '../utils/format.js';
@@ -348,17 +348,26 @@ export function PublicJobDetailPage() {
           const bizLogo = v.business_logo
             ? (v.business_logo.startsWith('http') ? v.business_logo : `${origin}${v.business_logo}`)
             : `${origin}/og-share.jpg`;
+          const toIsoDay = (raw) => {
+            if (!raw) return undefined;
+            const s = String(raw).trim();
+            const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+            if (m) return m[1];
+            const d = new Date(s);
+            return Number.isNaN(d.getTime()) ? undefined : d.toISOString().slice(0, 10);
+          };
           const jobNode = {
             '@type': 'JobPosting',
             title: v.title,
             description: v.description || v.summary || v.title,
-            datePosted: String(v.published_at || v.created_at || new Date().toISOString()).slice(0, 10),
-            validThrough: v.application_deadline ? String(v.application_deadline).slice(0, 10) : undefined,
+            datePosted: toIsoDay(v.published_at || v.created_at) || new Date().toISOString().slice(0, 10),
+            validThrough: toIsoDay(v.application_deadline),
+            directApply: true,
             employmentType: empMap[v.employment_type] || 'FULL_TIME',
             hiringOrganization: {
               '@type': 'Organization',
               name: v.business_name,
-              sameAs: `${origin}/businesses/${v.business_slug}`,
+              sameAs: `${origin}/businesses/${encodeURIComponent(v.business_slug)}`,
               logo: bizLogo,
             },
             ...(v.work_mode === 'remote' ? { jobLocationType: 'TELECOMMUTE' } : {}),
@@ -393,11 +402,12 @@ export function PublicJobDetailPage() {
           ]);
 
           setDynamicSeo({
-            title: `${v.title} — ${v.business_name} | BizTrade Africa`.slice(0, 60),
-            description: (
+            title: truncateMeta(`${v.title} — ${v.business_name} | BizTrade Africa`, 60),
+            description: truncateMeta(
               v.summary ||
-              `Apply for ${v.title} at ${v.business_name} in ${v.location}. Submit your CV and diploma online on BizTrade Africa.`
-            ).slice(0, 160),
+                `Apply for ${v.title} at ${v.business_name} in ${v.location}. Submit your CV and diploma online on BizTrade Africa.`,
+              160
+            ),
             image: bizLogo,
             imageAlt: `${v.title} at ${v.business_name}`,
             structuredData: {

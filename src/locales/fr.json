@@ -73,7 +73,17 @@
     "loadingSection": "Chargement de la section...",
     "errorBoundaryTitle": "Erreur d'affichage temporaire",
     "errorBoundaryDesc": "Une erreur d'affichage temporaire s'est produite lors du chargement de cette section.",
-    "reloadPage": "Recharger la page"
+    "reloadPage": "Recharger la page",
+    "goHome": "Accueil",
+    "copyRef": "Copier la réf.",
+    "copiedRef": "Copié",
+    "scrollToTop": "Retour en haut"
+  },
+  "network": {
+    "offlineMessage": "Vous semblez hors ligne. Les modifications risquent de ne pas être enregistrées.",
+    "retryBtn": "Réessayer",
+    "checking": "Vérification...",
+    "backOnline": "Connexion rétablie. Vous êtes de nouveau en ligne."
   },
   "theme": {
     "ariaLabel": "Apparence du thème",
@@ -132,7 +142,8 @@
     "recruitment": "RH & Emplois",
     "branches": "Succursales",
     "ads": "Vidéos Pub",
-    "tasks": "Tâches & Chat",
+    "tasks": "Tâches",
+    "messages": "Messages & Chat",
     "whatsapp": "WhatsApp",
     "reports": "Rapports",
     "ai": "Assistant IA",
@@ -613,10 +624,22 @@
       "Petites et moyennes entreprises (PME)"
     ],
     "proofStats": [
-      { "value": "17+", "label": "Modules ERP & POS intégrés" },
-      { "value": "4", "label": "Portails connectés par rôle" },
-      { "value": "3", "label": "Langues disponibles (EN / FR / RW)" },
-      { "value": "100%", "label": "Isolation multi-succursales" }
+      {
+        "value": "17+",
+        "label": "Modules ERP & POS intégrés"
+      },
+      {
+        "value": "4",
+        "label": "Portails connectés par rôle"
+      },
+      {
+        "value": "3",
+        "label": "Langues disponibles (EN / FR / RW)"
+      },
+      {
+        "value": "100%",
+        "label": "Isolation multi-succursales"
+      }
     ],
     "exploreDirectory": "Explorer l'annuaire",
     "croEyebrow": "Prêt pour une croissance structurée ?",
@@ -812,10 +835,22 @@
       "ctaSecondary": "Parcourir les entreprises",
       "ctaContact": "Demander l'inscription d'entreprise",
       "highlights": [
-        { "value": "17+ Modules", "label": "POS, stocks, finance, paie, pubs & IA" },
-        { "value": "4 Portails Connectés", "label": "Entreprise, Personnel, Client & PSACC" },
-        { "value": "3 Langues", "label": "English, Français & Kinyarwanda" },
-        { "value": "Isolation Multi-Locataires", "label": "Données dédiées par entreprise vérifiée" }
+        {
+          "value": "17+ Modules",
+          "label": "POS, stocks, finance, paie, pubs & IA"
+        },
+        {
+          "value": "4 Portails Connectés",
+          "label": "Entreprise, Personnel, Client & PSACC"
+        },
+        {
+          "value": "3 Langues",
+          "label": "English, Français & Kinyarwanda"
+        },
+        {
+          "value": "Isolation Multi-Locataires",
+          "label": "Données dédiées par entreprise vérifiée"
+        }
       ],
       "purposeEyebrow": "Mission & Vision",
       "purposeTitle": "Pourquoi BizTrade Africa existe",
@@ -857,8 +892,14 @@
           "title": "Point de Vente, Vitrines & Publicité Vidéo",
           "desc": "Encaissez rapidement par code-barres ou SKU avec remises autorisées et paiements fractionnés (Espèces, Carte, MTN MoMo, Airtel Money). Publiez vos catalogues en ligne, recevez des commandes et diffusez des vidéos promotionnelles fiables.",
           "links": [
-            { "label": "Voir l'annuaire des entreprises", "to": "/businesses" },
-            { "label": "Suivre une commande", "to": "/track-order" }
+            {
+              "label": "Voir l'annuaire des entreprises",
+              "to": "/businesses"
+            },
+            {
+              "label": "Suivre une commande",
+              "to": "/track-order"
+            }
           ]
         },
         {
@@ -866,7 +907,10 @@
           "title": "Inventaire Multi-Succursales & Chaîne d'Approvisionnement",
           "desc": "Pilotez siège et points de vente sous un seul compte avec quantités isolées par succursale, alertes de stock faible, journal immuable des mouvements, transferts inter-succursales, fournisseurs, bons de commande et coûts moyens pondérés.",
           "links": [
-            { "label": "Explorer les modules", "to": "/features" }
+            {
+              "label": "Explorer les modules",
+              "to": "/features"
+            }
           ]
         },
         {
@@ -874,7 +918,10 @@
           "title": "Finance, Paie & Rapports Décisionnels",
           "desc": "Suivez chiffre d'affaires, coût des marchandises vendues, marge brute, revenus annexes, dépenses validées, créances clients et dettes fournisseurs. Exécutez la paie récurrente avec bulletins, comparez les succursales et exportez vos P&L en CSV.",
           "links": [
-            { "label": "Comparer les plans RWF", "to": "/pricing" }
+            {
+              "label": "Comparer les plans RWF",
+              "to": "/pricing"
+            }
           ]
         },
         {
@@ -882,7 +929,10 @@
           "title": "Équipes, Recrutement, Conseiller IA & Sécurité",
           "desc": "Attribuez des permissions RBAC précises, publiez des offres d'emploi sur le portail Carrières, gérez les candidatures, coordonnez tâches et canaux internes, recevez des alertes en direct et interrogez vos données via le Conseiller IA.",
           "links": [
-            { "label": "Voir les offres d'emploi", "to": "/jobs" }
+            {
+              "label": "Voir les offres d'emploi",
+              "to": "/jobs"
+            }
           ]
         }
       ],
@@ -1290,7 +1340,10 @@
           "Toute mise à jour substantielle est publiée ici avec une nouvelle date d'effet."
         ]
       }
-    ]
+    ],
+    "orderOnline": "Commander",
+    "viewInStore": "Voir en Boutique",
+    "zoomProductImage": "Agrandir l'image de {{name}}"
   },
   "jobs": {
     "eyebrow": "Carrières BizTrade Africa",
@@ -1514,7 +1567,8 @@
     "transactionsLabel": "ventes",
     "autoSyncOn": "Synchro auto : Activée",
     "autoSyncOff": "Synchro auto : Pause",
-    "lastSyncedAt": "Mis à jour {{time}}"
+    "lastSyncedAt": "Mis à jour {{time}}",
+    "widgetBranchOverview": "Aperçu des Succursales"
   },
   "notifications": {
     "title": "Notifications",
@@ -1649,7 +1703,29 @@
     "rowValid": "Valide",
     "importingRows": "Importation...",
     "commitImportBtn": "Importer les produits valides",
-    "importNoValidRows": "Aucune ligne valide trouvée dans le fichier envoyé."
+    "importNoValidRows": "Aucune ligne valide trouvée dans le fichier envoyé.",
+    "tabAllActive": "Tous actifs",
+    "tabInStock": "En stock",
+    "tabLowStock": "Stock faible",
+    "tabSoldOut": "Épuisés",
+    "tabArchived": "Archivés",
+    "restockBtn": "Réapprovisionner",
+    "restockModalTitle": "Réapprovisionnement rapide",
+    "restockQty": "Unités à ajouter",
+    "restockReason": "Note / Référence",
+    "restockReasonPlaceholder": "ex. Livraison fournisseur #INV-204",
+    "restockSuccess": "{{name}} réapprovisionné (+{{qty}} unités). Disponible au POS et sur la boutique.",
+    "restoreBtn": "Restaurer",
+    "restoreSuccess": "Produit restauré dans le catalogue actif.",
+    "viewTable": "Tableau",
+    "viewCards": "Cartes",
+    "statusSoldOut": "Épuisé",
+    "soldOutSummaryHint": "Masqués du POS et du web",
+    "inStockSummaryHint": "Disponibles à la vente",
+    "lowStockSummaryHint": "À réapprovisionner bientôt",
+    "archivedSummaryHint": "Retirés du catalogue",
+    "currentStockLabel": "Stock actuel en succursale",
+    "applyRestock": "Confirmer le réapprovisionnement"
   },
   "inventory": {
     "title": "Inventaire & Mouvements de stock",
@@ -1721,11 +1797,30 @@
     "refPlaceholder": "Réf / ID MoMo",
     "receivableNotice": "Le solde restant de {{amount}} sera enregistré comme créance client.",
     "processingSale": "Traitement de la vente...",
-    "completeSale": "Finaliser la vente · {{amount}}"
+    "completeSale": "Finaliser la vente · {{amount}}",
+    "shiftActive": "Quart Caissier Ouvert",
+    "shiftIdle": "Aucun Quart Actif",
+    "shiftFloatLabel": "Fond {{amount}}",
+    "shiftSalesSummary": "{{count}} ventes · {{total}}",
+    "otherActiveShifts": "{{count}} autre(s) quart(s) actif(s) dans la succursale",
+    "openShiftBtn": "Ouvrir le Quart",
+    "closeShiftBtn": "Clôturer le Quart",
+    "openingFloatLabel": "Fond de Caisse Initial ({{currency}})",
+    "closingFloatLabel": "Montant Compté en Clôture ({{currency}})",
+    "shiftNotesLabel": "Notes de Quart (optionnel)",
+    "shiftNotesPlaceholder": "Observation de caisse ou remise de service...",
+    "confirmOpenShift": "Démarrer le Quart",
+    "confirmCloseShift": "Fermer le Quart",
+    "cartRestored": "Panier non finalisé restauré depuis votre session précédente.",
+    "showSoldOut": "Épuisés affichés",
+    "inStockOnlyLabel": "En stock ({{count}} masqués)",
+    "soldOutNotice": "Les {{count}} produit(s) correspondant(s) sont actuellement épuisés.",
+    "manageRestockLink": "Réapprovisionner"
   },
   "sales": {
     "title": "Ventes & Créances",
     "subtitle": "Suivez les transactions POS, paiements partiels, reçus et remboursements autorisés.",
+    "exportCsv": "Exporter CSV",
     "paymentRecorded": "Paiement enregistré sur la vente.",
     "refundProcessed": "Remboursement effectué et stock réapprovisionné.",
     "searchPlaceholder": "Rechercher n° de référence ou client...",
@@ -1943,8 +2038,8 @@
     "sendInvite": "Envoyer l’invitation"
   },
   "tasks": {
-    "title": "Tâches & Communication interne",
-    "subtitle": "Attribuez des tâches, publiez des annonces opérationnelles et discutez avec vos collègues authentifiés.",
+    "title": "Tâches & Annonces",
+    "subtitle": "Assignez des tâches par succursale, filtrez par date et publiez des annonces d’équipe.",
     "postAnnouncement": "Publier une annonce",
     "assignTask": "Assigner une tâche",
     "teamTasks": "Tâches de l’équipe ({{count}})",
@@ -1974,7 +2069,26 @@
     "readState": "Lu",
     "sentState": "Envoyé",
     "allTeamChannel": "Toute l’équipe (Canal général)",
-    "directToMember": "Direct : {{name}}"
+    "directToMember": "Direct : {{name}}",
+    "writingBadge": "En train d’écrire…",
+    "writingIdle": "Indicateur de saisie prêt",
+    "readSummary": "{{read}} / {{total}} lus",
+    "readBy": "Lu par {{name}}",
+    "userWriting": "{{name}} est en train d’écrire…",
+    "twoUsersWriting": "{{name1}} et {{name2}} écrivent…",
+    "manyUsersWriting": "{{count}} collègues écrivent…",
+    "colleagueFallback": "Collègue",
+    "openChatLink": "Chat d’équipe",
+    "dateFilterAria": "Filtrer les tâches et annonces par date",
+    "statusFilterAria": "Filtrer les tâches par statut",
+    "allStatuses": "Tous les statuts",
+    "presetAll": "Toutes dates",
+    "presetToday": "Aujourd’hui",
+    "preset7d": "7 jours",
+    "preset30d": "30 jours",
+    "presetCustom": "Personnalisé",
+    "noFilteredTasks": "Aucune tâche ne correspond à vos filtres de date ou de statut.",
+    "noFilteredAnnouncements": "Aucune annonce sur la période sélectionnée."
   },
   "ads": {
     "title": "Vidéos publicitaires de l’entreprise",
@@ -2675,6 +2789,7 @@
     "tabPlans": "Forfaits & Quotas",
     "tabSupport": "Tickets & Demandes",
     "tabDiagnostics": "Diagnostics en direct",
+    "tabSeeder": "Jeu de Test",
     "tabSettings": "Paramètres plateforme",
     "tabCredentials": "Accès PSA",
     "catSuperAdmin": "PSA",
@@ -2912,10 +3027,62 @@
     "allowBizOnboardingLabel": "Autoriser les demandes d'intégration d'entreprises",
     "autoBackupLabel": "Activer la politique de sauvegarde automatique",
     "maintenanceModeLabel": "Activer le mode Maintenance (bloque l'accès non-admin)",
-    "maintenanceMsgLabel": "Message public de maintenance"
+    "maintenanceMsgLabel": "Message public de maintenance",
+    "seederLoading": "Chargement du générateur de données de test...",
+    "seederHeading": "Générateur de Données de Test (Géré par Super Admin)",
+    "seederDesc": "Ajoutez, actualisez, inspectez ou purgez proprement des entreprises, comptes, ventes POS, commandes, offres d'emploi et tickets de test.",
+    "seederStateSeeded": "Actif",
+    "seederStatePurged": "Purgé",
+    "seederStateEmpty": "Vide",
+    "seederLastRun": "Dernière exécution : {{date}} par {{actor}}",
+    "seederSeedNowBtn": "Générer les données de test",
+    "seederTopUpBtn": "Compléter les données",
+    "seederResetReseedBtn": "Réinitialiser",
+    "seederRunningBtn": "Génération...",
+    "seederPurgeBtn": "Purger les données de test",
+    "seederConfirmPurgeBtn": "Confirmer la purge",
+    "seederAutoBootstrapLabel": "Générer automatiquement des données de test une fois si la base n'a aucune entreprise (reste inactif après purge)",
+    "seederPacksTitle": "Packs de données de test à inclure",
+    "seederPackBusinessesTitle": "Entreprises, Agences & Catalogue Produits",
+    "seederPackBusinessesDesc": "3 entreprises de démonstration, agences, catégories, fournisseurs et stocks initiaux.",
+    "seederPackAccountsTitle": "Comptes Équipe & Clients de Test",
+    "seederPackAccountsDesc": "Admins, Managers, Caissiers, Comptables et Clients vérifiés (@demo.biztrade.africa).",
+    "seederPackCommerceTitle": "Ventes POS, Commandes, Finances & Tâches",
+    "seederPackCommerceDesc": "Reçus POS, paiements Mobile Money, commandes clients, dépenses et tâches internes.",
+    "seederPackRecruitmentTitle": "Offres d'Emploi & Candidatures",
+    "seederPackRecruitmentDesc": "Postes publiés avec profils de candidats, diplômes, expériences et compétences.",
+    "seederPackSupportTitle": "Tickets Support & Demandes Publiques",
+    "seederPackSupportDesc": "Exemples de tickets et messages de contact pour tester le suivi Super Admin.",
+    "seederKpiBusinesses": "Entreprises Test",
+    "seederKpiUsers": "Comptes Test",
+    "seederKpiProducts": "Produits Test",
+    "seederKpiSales": "Ventes POS Test",
+    "seederKpiOrders": "Commandes Test",
+    "seederKpiVacancies": "Emplois Test",
+    "seederKpiSupport": "Tickets & Contacts",
+    "seederBusinessesTitle": "Entreprises de Test Générées ({{count}})",
+    "seederNoBusinesses": "Aucune entreprise de test active. Cliquez sur « Générer les données de test » ci-dessus.",
+    "seederAccountsTitle": "Identifiants des Comptes de Test ({{count}})",
+    "seederAccountsDesc": "Utilisez ces comptes vérifiés pour tester les tableaux de bord par rôle et le portail client.",
+    "seederNoAccounts": "Aucun compte de test actif.",
+    "seederPasswordLabel": "Mot de passe test",
+    "seederCopyLogin": "Copier l'e-mail",
+    "seederCopyEmailBtn": "Copier l'e-mail",
+    "seederRunSuccess": "Données de test générées avec succès.",
+    "seederPurgeSuccess": "Toutes les données de test ont été purgées proprement.",
+    "seederConfigSaved": "Paramètres du générateur enregistrés.",
+    "supportPhoneCountryHint": "Choisissez l'indicatif du pays pour le numéro de support mondial de l'application.",
+    "supportPhoneOnWhatsapp": "Le numéro de support est sur WhatsApp",
+    "supportPhoneWhatsappPreview": "Activé — un bouton WhatsApp s'affiche dans les sections de contact.",
+    "supportPhoneWhatsappHidden": "Désactivé — le bouton WhatsApp est masqué sur les pages de contact."
+  },
+  "phone": {
+    "countrySelectLabel": "Indicatif du pays"
   },
   "whatsapp": {
     "chatOnWhatsApp": "Discuter sur WhatsApp",
+    "chatWithSupport": "Support WhatsApp",
+    "appContactDesc": "Discussion directe avec notre équipe",
     "availableOnRegisteredPhone": "Mon numéro enregistré est disponible sur WhatsApp",
     "businessPhoneOnWhatsapp": "Le numéro professionnel enregistré est sur WhatsApp",
     "contactButton": "WhatsApp",
@@ -3033,5 +3200,94 @@
     "closeTitle": "Fermer la fenêtre active",
     "closeDesc": "Fermer les fenêtres modales, menus de recherche et panneaux.",
     "footerTip": "Astuce : Appuyez sur / à tout moment pour ouvrir ce guide."
+  },
+  "branchOverview": {
+    "title": "Aperçu des Succursales",
+    "liveLabel": "En direct",
+    "subtitle": "Ventes quotidiennes, alertes de stock faible et quarts de caisse actifs par succursale.",
+    "filterAria": "Filtrer les succursales",
+    "filterAll": "Toutes ({{count}})",
+    "filterActiveShifts": "Quarts actifs",
+    "filterLowStock": "Stock faible",
+    "totalDailySales": "Ventes du Jour",
+    "txCount": "{{count}} ventes aujourd'hui",
+    "todayLabel": "Complétées aujourd'hui",
+    "totalLowStock": "Alertes Stock Faible",
+    "branchesMonitored": "{{count}} succursales suivies",
+    "reorderThreshold": "Au seuil minimal ou en dessous",
+    "activeCashierShifts": "Quarts de Caisse Actifs",
+    "branchesActive": "{{active}} / {{total}} succursales actives",
+    "liveRegisters": "Caisses ouvertes",
+    "shiftStatusActive": "Quart actif",
+    "shiftStatusIdle": "Inactif",
+    "dailySales": "Ventes du jour",
+    "lowStockCount": "Articles en stock faible",
+    "allStocked": "Tous les {{total}} SKU OK",
+    "outOfTotal": "{{out}} épuisés · {{total}} SKU",
+    "cashierShiftLabel": "Statut du Quart Caissier",
+    "staffRatio": "{{active}} actifs / {{staff}} équipe",
+    "noOpenRegister": "Aucune caisse ouverte",
+    "openPosLink": "Ouvrir POS",
+    "checkStockLink": "Inventaire",
+    "emptyFiltered": "Aucune succursale ne correspond à ce filtre.",
+    "chartTitle": "Comparaison des ventes quotidiennes par succursale",
+    "chartLegendActive": "Quart actif",
+    "chartLegendIdle": "Aucune caisse ouverte",
+    "txLabel": "Transactions",
+    "dateFilterAria": "Filtrer les ventes des succursales par date",
+    "presetToday": "Aujourd’hui",
+    "presetYesterday": "Hier",
+    "preset7d": "7 jours",
+    "preset30d": "30 jours",
+    "presetCustom": "Personnalisé",
+    "totalPeriodSales": "Ventes totales de la période",
+    "periodSales": "Ventes de la période",
+    "txCountPeriod": "{{count}} op.",
+    "chartTitlePeriod": "Comparaison des ventes (période sélectionnée)"
+  },
+  "productsPublic": {
+    "homeEyebrow": "PLACE DE MARCHÉ",
+    "homeSectionTitle": "Produits en Vedette",
+    "homeSectionDesc": "Découvrez des produits vérifiés avec photos, disponibilité en temps réel et prix transparents.",
+    "browseAllCta": "Voir Tous les Produits",
+    "pageTitle": "Catalogue Public des Produits",
+    "pageSubtitle": "Explorez {{count}} produits vérifiés avec photos complètes et disponibilité en direct.",
+    "searchPlaceholder": "Rechercher produits, SKU, catégories...",
+    "allStores": "Toutes les Boutiques",
+    "sortPriceLowHigh": "Prix : Croissant",
+    "sortPriceHighLow": "Prix : Décroissant",
+    "inStockOnly": "En stock uniquement",
+    "emptyTitle": "Aucun produit correspondant",
+    "emptyDesc": "Modifiez vos filtres ou recherchez un autre produit."
+  },
+  "messages": {
+    "title": "Messages & Chat d’équipe",
+    "subtitle": "Messagerie d’équipe en temps réel avec indicateurs de frappe, accusés de lecture et filtre par date.",
+    "goToTasks": "Tâches",
+    "conversationCount": "{{count}} messages",
+    "dateFilterAria": "Filtrer les messages par date",
+    "presetAll": "Tout",
+    "presetToday": "Aujourd’hui",
+    "presetYesterday": "Hier",
+    "preset7d": "7 jours",
+    "preset30d": "30 jours",
+    "presetCustom": "Personnalisé",
+    "dateFrom": "Du",
+    "dateTo": "Au",
+    "searchPlaceholder": "Rechercher un message ou expéditeur...",
+    "clearSearch": "Effacer la recherche",
+    "channelFilterAria": "Filtrer par canal ou collègue",
+    "filterAllChannels": "Tous les canaux",
+    "filterGeneralOnly": "Canal général",
+    "readFilterAria": "Filtrer par statut de lecture",
+    "readAll": "Tous les statuts",
+    "readOnly": "Lus",
+    "unreadOnly": "Non lus",
+    "emptyFiltered": "Aucun message ne correspond aux filtres sélectionnés.",
+    "dayToday": "Aujourd’hui",
+    "dayYesterday": "Hier",
+    "youLabel": "Vous",
+    "recipientAria": "Choisir le destinataire",
+    "sendButton": "Envoyer"
   }
 }

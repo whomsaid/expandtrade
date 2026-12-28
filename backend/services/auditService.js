@@ -2,9 +2,14 @@ import { execute, query } from '../config/db.js';
 import { invalidatePrefix } from './cacheService.js';
 
 let ioInstance = null;
+let publicIoInstance = null;
 
 export function setSocketIo(io) {
   ioInstance = io;
+}
+
+export function setPublicSocketIo(publicIo) {
+  publicIoInstance = publicIo;
 }
 
 const DASHBOARD_INVALIDATING_EVENTS = new Set([
@@ -18,12 +23,36 @@ const DASHBOARD_INVALIDATING_EVENTS = new Set([
   'payroll:updated',
 ]);
 
+const PUBLIC_CATALOG_EVENTS = new Set([
+  'inventory:updated',
+  'sale:created',
+  'sale:updated',
+  'sale:refunded',
+  'order:updated',
+]);
+
+export function emitPublicCatalog(businessId = null, event = 'catalog:updated') {
+  if (!publicIoInstance) return;
+  const payload = {
+    businessId: businessId ? Number(businessId) : null,
+    event,
+    at: Date.now(),
+  };
+  publicIoInstance.to('public:catalog').emit('catalog:updated', payload);
+  if (businessId) {
+    publicIoInstance.to(`public:business:${Number(businessId)}`).emit('catalog:updated', payload);
+  }
+}
+
 export function emitToBusiness(businessId, event, payload) {
   if (businessId && DASHBOARD_INVALIDATING_EVENTS.has(event)) {
     invalidatePrefix(`dashboard:${businessId}:`);
   }
   if (ioInstance && businessId) {
     ioInstance.to(`business:${businessId}`).emit(event, payload);
+  }
+  if (businessId && PUBLIC_CATALOG_EVENTS.has(event)) {
+    emitPublicCatalog(businessId, event);
   }
 }
 

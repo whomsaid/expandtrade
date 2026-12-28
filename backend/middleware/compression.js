@@ -99,13 +99,13 @@ export function httpCompressionMiddleware(req, res, next) {
     if (encoding === 'br') {
       compressor = zlib.createBrotliCompress({
         params: {
-          [zlib.constants.BROTLI_PARAM_QUALITY]: 4,
+          [zlib.constants.BROTLI_PARAM_QUALITY]: 2,
         },
       });
     } else if (encoding === 'gzip') {
-      compressor = zlib.createGzip({ level: 6 });
+      compressor = zlib.createGzip({ level: 4 });
     } else {
-      compressor = zlib.createDeflate({ level: 6 });
+      compressor = zlib.createDeflate({ level: 4 });
     }
 
     compressor.on('data', (chunk) => {
@@ -198,8 +198,8 @@ export function httpCompressionMiddleware(req, res, next) {
     }
 
     if (!decided) {
-      // Skip compression for tiny responses under 512 bytes or 204/304
-      if (bufferedBytes < 512 || res.statusCode === 204 || res.statusCode === 304) {
+      // Skip compression for tiny responses under 1024 bytes or 204/304
+      if (bufferedBytes < 1024 || res.statusCode === 204 || res.statusCode === 304) {
         decided = true;
         res.write = origWrite;
         res.end = origEnd;

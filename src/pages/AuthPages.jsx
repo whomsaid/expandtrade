@@ -9,10 +9,12 @@ import ProfilePhotoUploader, { validateAvatarFile } from '../components/ProfileP
 import PublicHeader from '../components/PublicHeader.jsx';
 import UserAvatar from '../components/UserAvatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { preloadFirebaseAuth } from '../lib/firebase.ts';
 import { api } from '../services/api.js';
 import { validatePasswordStrength } from '../utils/passwordPolicy.js';
 import { normalizePhoneClient } from '../utils/phone.js';
 import DataSkeleton from '../components/DataSkeleton.jsx';
+import GlobalPhoneInput from '../components/GlobalPhoneInput.jsx';
 
 function sanitizeRedirect(raw) {
   if (!raw || typeof raw !== 'string') return '';
@@ -181,6 +183,8 @@ export function LoginPage() {
           <button
             type="button"
             disabled={submitting}
+            onMouseEnter={preloadFirebaseAuth}
+            onFocus={preloadFirebaseAuth}
             onClick={handleGoogleSignIn}
             className="w-full min-h-[44px] py-2.5 px-4 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/80 disabled:opacity-60 inline-flex items-center justify-center gap-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
           >
@@ -251,6 +255,7 @@ export function RegisterPage() {
   );
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
+  const [devOtpPreview, setDevOtpPreview] = useState('');
   const [expiresAt, setExpiresAt] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -274,7 +279,9 @@ export function RegisterPage() {
   const applyOtpMetadata = (data, defaultExpires = 300, defaultCooldown = 60) => {
     const ttl = Number(data?.expiresInSeconds || defaultExpires);
     const cd = Number(data?.resendCooldownSeconds || defaultCooldown);
-    setExpiresAt(Date.now() + ttl * 1000);
+    const clockBase = Number.isFinite(Number(data?.serverTimeMs)) ? Number(data.serverTimeMs) : Date.now();
+    const skewMs = clockBase - Date.now();
+    setExpiresAt(Date.now() + ttl * 1000 + Math.min(Math.max(skewMs, -5000), 5000));
     setSecondsLeft(ttl);
     setResendCooldown(cd);
   };
@@ -324,6 +331,7 @@ export function RegisterPage() {
       });
       setOtpSent(false);
       setOtp('');
+      setDevOtpPreview('');
       setExpiresAt(0);
       setSecondsLeft(0);
       setResendCooldown(0);
@@ -348,6 +356,7 @@ export function RegisterPage() {
       });
       setOtpSent(true);
       setOtp('');
+      setDevOtpPreview(data.devOtpPreview || '');
       applyOtpMetadata(data, 300, 60);
       setNotice(data.message);
     } catch (err) {
@@ -390,6 +399,8 @@ export function RegisterPage() {
   };
 
   const emailChannelAvailable = Boolean(pendingSession?.channels?.email?.available);
+  const previewFallbackAvailable = pendingSession?.channels?.email?.previewFallbackAvailable !== false;
+  const canRequestEmailOtp = emailChannelAvailable || previewFallbackAvailable;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -447,13 +458,12 @@ export function RegisterPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">{t('auth.phoneWithHint')}</label>
-                    <input
+                    <label htmlFor="register-phone" className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">{t('auth.phoneWithHint')}</label>
+                    <GlobalPhoneInput
+                      id="register-phone"
                       required
                       value={form.phone}
-                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg font-mono"
-                      placeholder="+250788123456"
+                      onChange={(e164) => setForm({ ...form, phone: e164 })}
                     />
                   </div>
                 </div>
@@ -515,6 +525,8 @@ export function RegisterPage() {
               <button
                 type="button"
                 disabled={submitting}
+                onMouseEnter={preloadFirebaseAuth}
+                onFocus={preloadFirebaseAuth}
                 onClick={async () => {
                   setError('');
                   setSubmitting(true);
@@ -576,7 +588,7 @@ export function RegisterPage() {
                 {otpSent && <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
               </div>
 
-              {!emailChannelAvailable && (
+              {!canRequestEmailOtp && (
                 <div className="p-3 text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 rounded-lg">
                   {t('auth.smtpUnavailableWarning', { defaultValue: 'Email delivery service is not configured yet. Please ask the administrator to configure SMTP credentials.' })}
                 </div>
@@ -585,7 +597,7 @@ export function RegisterPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
-                  disabled={sendingOtp || !emailChannelAvailable || (otpSent && resendCooldown > 0)}
+                  disabled={sendingOtp || !canRequestEmailOtp || (otpSent && resendCooldown > 0)}
                   onClick={sendEmailOtp}
                   className="px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-55"
                 >
@@ -616,6 +628,24 @@ export function RegisterPage() {
               {notice && <div className="p-3 text-xs text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-lg">{notice}</div>}
               {error && <div className="p-3 text-xs font-medium text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg">{error}</div>}
 
+              {otpSent && devOtpPreview && (
+                <div className="p-3.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="text-sky-900 dark:text-sky-200">
+                    <span className="font-medium">{t('auth.inAppOtpCodeLabel', { defaultValue: 'Verification code:' })}</span>{' '}
+                    <span className="font-mono text-base font-bold tracking-widest tabular-nums text-[#0B192C] dark:text-white">
+                      {devOtpPreview}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOtp(devOtpPreview)}
+                    className="px-2.5 py-1 text-[11px] font-semibold text-sky-900 dark:text-sky-100 bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 rounded-md hover:bg-sky-100 dark:hover:bg-slate-700"
+                  >
+                    {t('auth.useCodeBtn', { defaultValue: 'Use code' })}
+                  </button>
+                </div>
+              )}
+
               {otpSent && (
                 <form onSubmit={handleVerifyOtp} className="space-y-3.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <div>
@@ -629,6 +659,13 @@ export function RegisterPage() {
                       maxLength={6}
                       value={otp}
                       onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      onPaste={(e) => {
+                        const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                        if (pasted) {
+                          e.preventDefault();
+                          setOtp(pasted);
+                        }
+                      }}
                       placeholder={t('auth.otpPlaceholder')}
                       className="w-full px-3 py-2.5 text-center text-lg font-mono tracking-widest tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-lg"
                     />

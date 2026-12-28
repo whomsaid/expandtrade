@@ -698,6 +698,32 @@ export const refunds = pgTable('refunds', {
   createdAt: text('created_at').notNull().default(utcNowSql),
 });
 
+export const cashierShifts = pgTable(
+  'cashier_shifts',
+  {
+    id: serial('id').primaryKey(),
+    businessId: integer('business_id')
+      .notNull()
+      .references(() => businesses.id, { onDelete: 'cascade' }),
+    branchId: integer('branch_id')
+      .notNull()
+      .references(() => branches.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('open'),
+    openingCash: doublePrecision('opening_cash').notNull().default(0),
+    closingCash: doublePrecision('closing_cash'),
+    expectedCash: doublePrecision('expected_cash'),
+    notes: text('notes'),
+    openedAt: text('opened_at').notNull().default(utcNowSql),
+    closedAt: text('closed_at'),
+  },
+  (table) => [
+    index('idx_cashier_shifts_biz_branch').on(table.businessId, table.branchId, table.status),
+  ]
+);
+
 export const receipts = pgTable('receipts', {
   id: serial('id').primaryKey(),
   businessId: integer('business_id').notNull(),

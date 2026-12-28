@@ -1,4 +1,13 @@
+import { prefetchGet } from '../services/api.js';
+
 const prefetchedKeys = new Set();
+
+const ROUTE_DATA_PREFETCH = {
+  '/products': () => prefetchGet('/public/products', { params: { page: 1, limit: 24 }, ttlMs: 30_000 }),
+  '/businesses': () => prefetchGet('/public/businesses', { params: { page: 1, limit: 24 }, ttlMs: 30_000 }),
+  '/jobs': () => prefetchGet('/public/jobs', { ttlMs: 30_000 }),
+  '/pricing': () => prefetchGet('/subscriptions/plans', { ttlMs: 60_000 }),
+};
 
 const ROUTE_LOADERS = [
   ['/app/dashboard', () => import('../modules/dashboard/DashboardPage.jsx')],
@@ -19,12 +28,14 @@ const ROUTE_LOADERS = [
   ['/app/ads', () => import('../modules/ads/AdvertisementsPage.jsx')],
   ['/app/onboarding', () => import('../modules/onboarding/BusinessOnboardingPage.jsx')],
   ['/app/tasks', () => import('../modules/tasks/TasksPage.jsx')],
+  ['/app/messages', () => import('../modules/messages/MessagesPage.jsx')],
   ['/app/reports', () => import('../modules/reports/ReportsPage.jsx')],
   ['/app/ai', () => import('../modules/ai/AiAssistantPage.jsx')],
   ['/app/notifications', () => import('../modules/notifications/NotificationsPage.jsx')],
   ['/app/settings', () => import('../modules/settings/SettingsPage.jsx')],
   ['/app/admin', () => import('../modules/admin/SuperAdminPage.jsx')],
   ['/customer', () => import('../modules/customer/CustomerPortalPage.jsx')],
+  ['/products', () => import('../pages/PublicPages.jsx')],
   ['/businesses', () => import('../pages/PublicPages.jsx')],
   ['/about', () => import('../pages/AboutPage.jsx')],
   ['/features', () => import('../pages/PublicPages.jsx')],
@@ -38,19 +49,21 @@ const ROUTE_LOADERS = [
   ['/register', () => import('../pages/AuthPages.jsx')],
 ];
 
-export function scheduleIdleTask(fn, timeout = 1200) {
+export function scheduleIdleTask(fn, timeout = 600) {
   if (typeof window === 'undefined') return () => {};
   if (typeof window.requestIdleCallback === 'function') {
     const id = window.requestIdleCallback(fn, { timeout });
     return () => window.cancelIdleCallback(id);
   }
-  const timer = window.setTimeout(fn, 250);
+  const timer = window.setTimeout(fn, 150);
   return () => window.clearTimeout(timer);
 }
 
 export function prefetchRoute(to) {
   if (!to || typeof to !== 'string') return;
   const pathOnly = to.split('?')[0].split('#')[0];
+  const dataWarmup = ROUTE_DATA_PREFETCH[pathOnly];
+  if (dataWarmup) dataWarmup();
   for (const [prefix, loader] of ROUTE_LOADERS) {
     if (pathOnly === prefix || pathOnly.startsWith(`${prefix}/`)) {
       if (prefetchedKeys.has(prefix)) return;
@@ -64,8 +77,9 @@ export function prefetchRoute(to) {
 }
 
 export function warmupCoreRoutes(isAuthenticated = false) {
+  if (typeof navigator !== 'undefined' && navigator.connection?.saveData) return;
   const targets = isAuthenticated
-    ? ['/app/dashboard', '/app/pos', '/app/products', '/businesses']
-    : ['/businesses', '/pricing', '/features', '/jobs', '/login'];
+    ? ['/app/dashboard', '/app/pos', '/app/products', '/app/sales', '/products', '/businesses']
+    : ['/products', '/businesses', '/pricing', '/jobs', '/about', '/login'];
   targets.forEach((route) => prefetchRoute(route));
 }

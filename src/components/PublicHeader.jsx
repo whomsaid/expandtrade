@@ -92,6 +92,7 @@ export default function PublicHeader() {
   }, [isHome, location.hash]);
 
   const activeKey = useMemo(() => {
+    if (location.pathname.startsWith('/products')) return 'products';
     if (location.pathname.startsWith('/businesses')) return 'businesses';
     if (location.pathname.startsWith('/jobs')) return 'jobs';
     if (location.pathname === '/features') return 'features';
@@ -107,6 +108,7 @@ export default function PublicHeader() {
     { key: 'home', label: t('nav.home'), to: '/', sectionId: 'top' },
     { key: 'about', label: t('nav.about'), to: '/about' },
     { key: 'features', label: t('nav.features'), to: '/#features', sectionId: 'features' },
+    { key: 'products', label: t('nav.products'), to: '/products' },
     { key: 'businesses', label: t('nav.businesses'), to: '/businesses' },
     { key: 'jobs', label: t('nav.jobs'), to: '/jobs' },
     { key: 'pricing', label: t('nav.pricing'), to: '/pricing' },
@@ -154,27 +156,27 @@ export default function PublicHeader() {
       : t('nav.customerPortal');
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 safe-pt">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:bg-[#0B192C] focus:text-white focus:rounded-lg"
       >
         {t('nav.skipToContent')}
       </a>
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-4 xl:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 lg:gap-2.5 xl:gap-3">
         <Link
           to="/"
           onClick={(e) => handleNavClick(e, navItems[0])}
-          className="text-base sm:text-xl font-bold tracking-tight text-[#0B192C] dark:text-white whitespace-nowrap min-w-0 shrink"
+          className="text-base xl:text-xl font-bold tracking-tight text-[#0B192C] dark:text-white whitespace-nowrap min-w-0 shrink"
         >
           <BrandLogo
-            textClassName="text-base sm:text-xl font-bold tracking-tight text-[#0B192C] dark:text-white truncate max-w-[140px] sm:max-w-none"
-            imgClassName="h-7 sm:h-8 w-auto max-w-[110px] sm:max-w-[140px] object-contain shrink-0"
+            textClassName="text-base xl:text-xl font-bold tracking-tight text-[#0B192C] dark:text-white truncate max-w-[130px] xs:max-w-[160px] sm:max-w-none"
+            imgClassName="h-7 sm:h-8 w-auto max-w-[105px] sm:max-w-[140px] object-contain shrink-0"
           />
         </Link>
 
         {/* Desktop Navigation */}
-        <nav aria-label={t('nav.primaryNav')} className="hidden lg:flex items-center gap-3 xl:gap-5 text-sm font-medium">
+        <nav aria-label={t('nav.primaryNav')} className="hidden lg:flex items-center gap-2 xl:gap-4 text-[13px] xl:text-sm font-medium min-w-0">
           {navItems.map((item) => {
             const isActive = activeKey === item.key;
             return (
@@ -197,9 +199,9 @@ export default function PublicHeader() {
           })}
         </nav>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-1 sm:flex-none justify-end min-w-0">
-          <GlobalSearchBar className="flex-1 sm:flex-none min-w-[105px] max-w-[190px] sm:w-48 lg:w-44 xl:w-56 sm:max-w-none" />
-          <div className="hidden sm:flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 justify-end min-w-0">
+          <GlobalSearchBar className="hidden min-[440px]:block w-36 sm:w-44 md:w-52 lg:w-32 xl:w-52" />
+          <div className="hidden sm:flex items-center gap-1.5 xl:gap-2 shrink-0">
             <LanguageSelector compact />
             <ThemeSelector compact />
           </div>
@@ -208,7 +210,7 @@ export default function PublicHeader() {
               to={portalLink}
               onMouseEnter={() => prefetchRoute(portalLink)}
               onFocus={() => prefetchRoute(portalLink)}
-              className="inline-flex items-center min-h-[44px] px-3 sm:px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors whitespace-nowrap shrink-0 max-w-[140px] sm:max-w-none truncate"
+              className="inline-flex items-center min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3.5 xl:px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors whitespace-nowrap shrink-0 max-w-[125px] sm:max-w-none truncate"
             >
               {portalLabel}
             </Link>
@@ -217,7 +219,7 @@ export default function PublicHeader() {
               to="/login"
               onMouseEnter={() => prefetchRoute('/login')}
               onFocus={() => prefetchRoute('/login')}
-              className="btn-auth-login-live inline-flex items-center gap-1.5 min-h-[44px] px-3.5 sm:px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors whitespace-nowrap shrink-0"
+              className="btn-auth-login-live inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3.5 xl:px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors whitespace-nowrap shrink-0"
             >
               <LogIn className="w-3.5 h-3.5 auth-btn-icon shrink-0" aria-hidden="true" />
               <span>{t('nav.signIn')}</span>
@@ -228,7 +230,7 @@ export default function PublicHeader() {
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label={menuOpen ? t('nav.closeNav') : t('nav.openNav')}
             aria-expanded={menuOpen}
-            className="lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
           >
             {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -237,7 +239,10 @@ export default function PublicHeader() {
 
       {/* Responsive Mobile & Tablet Navigation Drawer */}
       {menuOpen && (
-        <div className="lg:hidden animate-slide-down border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-2">
+        <div className="lg:hidden animate-slide-down border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-4rem)] overflow-y-auto space-y-2.5">
+          <div className="min-[440px]:hidden pb-1">
+            <GlobalSearchBar align="left" className="w-full" />
+          </div>
           <nav aria-label={t('nav.mobileNav')} className="flex flex-col space-y-1">
             {navItems.map((item) => {
               const isActive = activeKey === item.key;

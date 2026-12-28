@@ -4,6 +4,8 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --breakpoint-xs: 23.5rem;
+  --breakpoint-3xl: 105rem;
 }
 
 @layer base {
@@ -22,8 +24,56 @@
   }
 
   body {
+    min-height: 100vh;
+    min-height: 100dvh;
     overflow-x: hidden;
     overflow-x: clip;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  img,
+  video,
+  iframe {
+    max-width: 100%;
+  }
+
+  img,
+  video {
+    height: auto;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  /* Allow long unbroken words, emails, or URLs to wrap inside narrow mobile cards */
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  li,
+  dd {
+    overflow-wrap: break-word;
   }
 
   body,
@@ -46,6 +96,32 @@
   html.dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline-color: #38bdf8;
   }
+
+  main [id],
+  section[id] {
+    scroll-margin-top: 5rem;
+  }
+}
+
+/* Safe-area inset utilities for notched phones & tablets */
+.safe-pt {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.safe-px {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+/* Smooth momentum touch scrolling for horizontal tables and tab strips */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
 }
 
 @keyframes biztradePageEnter {
@@ -252,6 +328,182 @@ html.dark .skeleton-shimmer::after {
   animation: authIconNudge 2s ease-in-out infinite;
 }
 
+@keyframes biztradeCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.card-entrance {
+  animation: biztradeCardEnter 460ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0ms) both;
+}
+
+.tilt-card {
+  position: relative;
+  transform: perspective(900px) rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg))
+    scale3d(var(--tilt-scale, 1), var(--tilt-scale, 1), 1);
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
+  will-change: transform;
+}
+
+.tilt-card:hover {
+  box-shadow: 0 14px 30px -12px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(2, 132, 199, 0.1);
+}
+
+html.dark .tilt-card:hover {
+  box-shadow: 0 16px 34px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.18);
+}
+
+.tilt-card-glare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--glare-opacity, 0);
+  transition: opacity 220ms ease;
+  background: radial-gradient(
+    260px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(255, 255, 255, 0.24),
+    rgba(56, 189, 248, 0.08) 38%,
+    transparent 70%
+  );
+}
+
+html.dark .tilt-card-glare::after {
+  background: radial-gradient(
+    280px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(56, 189, 248, 0.18),
+    rgba(255, 255, 255, 0.05) 38%,
+    transparent 70%
+  );
+}
+
+/* Small & Ultra-Small Phones (<= 380px) */
+@media (max-width: 380px) {
+  html {
+    font-size: 14.5px;
+  }
+
+  .card-entrance {
+    animation-duration: 320ms;
+  }
+}
+
+/* Mobile Viewports (<= 639px) */
+@media (max-width: 639px) {
+  main [id],
+  section[id] {
+    scroll-margin-top: 4.5rem;
+  }
+
+  /* Keep dialogs/modals comfortably inside dynamic mobile viewport */
+  [role="dialog"],
+  .fixed > .bg-white.rounded-xl,
+  .fixed > .bg-white.rounded-2xl {
+    max-height: 90dvh;
+  }
+
+  /* Disable 3D skew/tilt transforms on narrow screens to prevent edge clipping */
+  .tilt-card {
+    transform: none !important;
+    transform-style: flat;
+  }
+
+  .tilt-card-glare::after {
+    display: none !important;
+  }
+
+  /* Tighter responsive tables on phones */
+  table th,
+  table td {
+    padding-left: 0.625rem;
+    padding-right: 0.625rem;
+  }
+}
+
+/* Tablets (640px - 1023px) */
+@media (min-width: 640px) and (max-width: 1023px) {
+  main [id],
+  section[id] {
+    scroll-margin-top: 4.75rem;
+  }
+}
+
+/* Large & Ultrawide Displays (>= 1536px) */
+@media (min-width: 1536px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 1920px) {
+  html {
+    font-size: 16.5px;
+  }
+}
+
+/* Short Landscape Viewports (phones rotated sideways, small netbooks) */
+@media (max-height: 500px) and (orientation: landscape) {
+  main [id],
+  section[id] {
+    scroll-margin-top: 3.5rem;
+  }
+
+  header {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+  }
+
+  [role="dialog"] {
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
+}
+
+/* Touch / Coarse-Pointer Devices */
+@media (pointer: coarse) {
+  select,
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="search"],
+  textarea {
+    font-size: max(16px, 0.875rem);
+  }
+}
+
+/* Devices Without Hover (disable sticky hover lifts and tilt glares) */
+@media (hover: none) {
+  .tilt-card {
+    transform: none !important;
+    transform-style: flat;
+  }
+
+  .tilt-card:hover {
+    box-shadow: none;
+  }
+
+  .tilt-card-glare::after {
+    display: none !important;
+  }
+
+  .btn-auth-login-live,
+  .btn-auth-logout-live {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -267,10 +519,24 @@ html.dark .skeleton-shimmer::after {
     opacity: 1 !important;
     transform: none !important;
   }
+  .card-entrance {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .tilt-card {
+    transform: none !important;
+  }
+  .tilt-card-glare::after {
+    display: none !important;
+  }
 }
 
 @media print {
-  .no-print {
+  .no-print,
+  header,
+  aside,
+  footer,
+  nav[aria-label] {
     display: none !important;
   }
   .print-only {
@@ -279,5 +545,19 @@ html.dark .skeleton-shimmer::after {
   body {
     background: #ffffff !important;
     color: #0f172a !important;
+    padding: 0 !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+  tr,
+  img {
+    break-inside: avoid;
   }
 }

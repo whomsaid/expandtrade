@@ -4,6 +4,8 @@ import { env } from '../config/env.js';
 
 let cachedTransporter = null;
 let cachedConfigKey = '';
+let cachedAuthFailure = null;
+const AUTH_RETRY_COOLDOWN_MS = 15 * 60 * 1000;
 
 const PLACEHOLDER_VALUES = new Set([
   '',
@@ -60,43 +62,45 @@ function escapeHtml(value = '') {
     .replace(/'/g, '&#39;');
 }
 
+function buildConfigKey(cfg) {
+  const passDigest = crypto.createHash('sha256').update(cfg.pass).digest('hex').slice(0, 12);
+  return `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}:${passDigest}`;
+}
+
 export function isSmtpConfigured() {
   const { host, user, pass } = getNormalizedSmtpConfig();
   return Boolean(host && user && pass && !PLACEHOLDER_VALUES.has(pass.toLowerCase()));
 }
 
-function getTransporter() {
-  if (!isSmtpConfigured()) {
-    return null;
+export function isSmtpAuthBlocked() {
+  if (!isSmtpConfigured() || !cachedAuthFailure) return false;
+  const key = buildConfigKey(getNormalizedSmtpConfig());
+  if (cachedAuthFailure.configKey !== key || Date.now() >= cachedAuthFailure.until) {
+    cachedAuthFailure = null;
+    return false;
   }
-
-  const { host, port, secure, user, pass } = getNormalizedSmtpConfig();
-  const passDigest = crypto.createHash('sha256').update(pass).digest('hex').slice(0, 12);
-  const configKey = `${host}:${port}:${secure}:${user}:${passDigest}`;
-
-  if (!cachedTransporter || cachedConfigKey !== configKey) {
-    cachedTransporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      pool: true,
-      maxConnections: 5,
-      maxMessages: 100,
-      connectionTimeout: 8000,
-      greetingTimeout: 8000,
-      socketTimeout: 12000,
-      tls: {
-        rejectUnauthorized: process.env.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
-      },
-      auth: { user, pass },
-    });
-    cachedConfigKey = configKey;
-  }
-
-  return cachedTransporter;
+  return true;
 }
 
-export function resetMailTransporter() {
+function getActiveAuthFailure(configKey) {
+  if (!cachedAuthFailure) return null;
+  if (cachedAuthFailure.configKey !== configKey || Date.now() >= cachedAuthFailure.until) {
+    cachedAuthFailure = null;
+    return null;
+  }
+  return cachedAuthFailure;
+}
+
+function recordAuthFailure(configKey, formatted) {
+  cachedAuthFailure = {
+    configKey,
+    reason: formatted.reason,
+    error: formatted.error,
+    until: Date.now() + AUTH_RETRY_COOLDOWN_MS,
+  };
+}
+
+function closeTransporterPool() {
   if (cachedTransporter && typeof cachedTransporter.close === 'function') {
     try {
       cachedTransporter.close();
@@ -108,6 +112,41 @@ export function resetMailTransporter() {
   cachedConfigKey = '';
 }
 
+function getTransporter() {
+  if (!isSmtpConfigured()) {
+    return null;
+  }
+
+  const cfg = getNormalizedSmtpConfig();
+  const configKey = buildConfigKey(cfg);
+
+  if (!cachedTransporter || cachedConfigKey !== configKey) {
+    cachedTransporter = nodemailer.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.secure,
+      pool: true,
+      maxConnections: 5,
+      maxMessages: 100,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 12000,
+      tls: {
+        rejectUnauthorized: process.env.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
+      },
+      auth: { user: cfg.user, pass: cfg.pass },
+    });
+    cachedConfigKey = configKey;
+  }
+
+  return cachedTransporter;
+}
+
+export function resetMailTransporter() {
+  closeTransporterPool();
+  cachedAuthFailure = null;
+}
+
 function formatSmtpFailure(err, smtpCfg) {
   const raw = String(err?.message || 'Unknown SMTP error');
   const isAuthError =
@@ -116,7 +155,7 @@ function formatSmtpFailure(err, smtpCfg) {
     /535[- ]5\.7\.8|BadCredentials|Invalid login|authentication failed/i.test(raw);
 
   if (isAuthError) {
-    resetMailTransporter();
+    closeTransporterPool();
     if (smtpCfg.isGmail) {
       return {
         reason: 'SMTP_AUTH_FAILED',
@@ -136,7 +175,7 @@ function formatSmtpFailure(err, smtpCfg) {
   };
 }
 
-export async function verifySmtpConnection() {
+export async function verifySmtpConnection({ force = false } = {}) {
   const cfg = getNormalizedSmtpConfig();
   const configured = isSmtpConfigured();
   if (!configured) {
@@ -151,9 +190,30 @@ export async function verifySmtpConnection() {
     };
   }
 
+  const configKey = buildConfigKey(cfg);
+  if (!force) {
+    const blocked = getActiveAuthFailure(configKey);
+    if (blocked) {
+      return {
+        configured: true,
+        verified: false,
+        cached: true,
+        provider: cfg.provider || 'smtp',
+        host: cfg.host,
+        port: cfg.port,
+        from: cfg.from,
+        error: blocked.error,
+        reason: blocked.reason,
+      };
+    }
+  } else {
+    cachedAuthFailure = null;
+  }
+
   const mailer = getTransporter();
   try {
     await mailer.verify();
+    cachedAuthFailure = null;
     return {
       configured: true,
       verified: true,
@@ -164,6 +224,9 @@ export async function verifySmtpConnection() {
     };
   } catch (err) {
     const formatted = formatSmtpFailure(err, cfg);
+    if (formatted.reason === 'SMTP_AUTH_FAILED') {
+      recordAuthFailure(configKey, formatted);
+    }
     return {
       configured: true,
       verified: false,
@@ -349,9 +412,7 @@ export async function sendMail({ to, subject, text, html, replyTo }) {
   }
 
   const cfg = getNormalizedSmtpConfig();
-  const mailer = getTransporter();
-  if (!mailer) {
-    console.warn(`[Mail] Delivery skipped for ${to}: SMTP server not configured in environment variables.`);
+  if (!isSmtpConfigured()) {
     return {
       delivered: false,
       reason: 'SMTP_NOT_CONFIGURED',
@@ -359,6 +420,18 @@ export async function sendMail({ to, subject, text, html, replyTo }) {
     };
   }
 
+  const configKey = buildConfigKey(cfg);
+  const blocked = getActiveAuthFailure(configKey);
+  if (blocked) {
+    return {
+      delivered: false,
+      cached: true,
+      reason: blocked.reason,
+      error: blocked.error,
+    };
+  }
+
+  const mailer = getTransporter();
   try {
     const info = await mailer.sendMail({
       from: cfg.from,
@@ -369,10 +442,10 @@ export async function sendMail({ to, subject, text, html, replyTo }) {
       html: html || buildNotificationEmail({ title: subject, message: text || '' }),
     });
 
+    cachedAuthFailure = null;
     const accepted = Array.isArray(info?.accepted) ? info.accepted : [];
     const delivered = accepted.length > 0;
     if (!delivered) {
-      console.warn(`[Mail] SMTP server did not accept recipient ${to}:`, info?.rejected);
       return {
         delivered: false,
         reason: 'SMTP_REJECTED',
@@ -388,7 +461,9 @@ export async function sendMail({ to, subject, text, html, replyTo }) {
     };
   } catch (err) {
     const formatted = formatSmtpFailure(err, cfg);
-    console.warn(`[Mail] SMTP delivery failed for ${to} (${formatted.reason}): ${formatted.error}`);
+    if (formatted.reason === 'SMTP_AUTH_FAILED') {
+      recordAuthFailure(configKey, formatted);
+    }
     return {
       delivered: false,
       reason: formatted.reason,

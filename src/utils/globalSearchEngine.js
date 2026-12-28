@@ -234,6 +234,17 @@ export function buildPlatformCatalog({ t, user, memberships, hasPermission, inWo
         'biztrade biztrade africa bta bizflow home platform erp business commerce pos inventory marketplace storefront dashboard rwanda',
     },
     {
+      id: 'page:products',
+      label: t('nav.products'),
+      sub: '/products',
+      to: '/products',
+      group: t('search.pagesGroup'),
+      iconKey: 'package',
+      brandPriority: 90,
+      keywords:
+        'biztrade products marketplace catalog items photos shop buy order prices kigali rwanda',
+    },
+    {
       id: 'page:businesses',
       label: t('nav.businesses'),
       sub: '/businesses',
@@ -443,9 +454,18 @@ export function buildPlatformCatalog({ t, user, memberships, hasPermission, inWo
       to: '/app/tasks',
       label: t('nav.tasks'),
       perm: 'tasks.view',
-      iconKey: 'clipboard',
+      iconKey: 'check-square',
       brandPriority: 68,
-      keywords: 'biztrade tasks todo team chat messaging collaboration',
+      keywords: 'biztrade tasks todo announcements deadlines assignments',
+    },
+    {
+      to: '/app/messages',
+      label: t('nav.messages'),
+      perm: null,
+      requiresMember: true,
+      iconKey: 'message-square',
+      brandPriority: 69,
+      keywords: 'biztrade messages chat team messaging direct conversation writing read',
     },
     {
       to: '/app/reports',

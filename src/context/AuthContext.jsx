@@ -1,14 +1,61 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { signInWithPopup, signOut } from 'firebase/auth';
-import { io } from 'socket.io-client';
-import i18n, { normalizeLanguage } from '../i18n.js';
-import { auth, googleAuthProvider } from '../lib/firebase.ts';
+import i18n, { normalizeLanguage, setAppLanguage } from '../i18n.js';
+import { signInWithGooglePopup, signOutFirebase } from '../lib/firebase.ts';
 import {
   api,
   clearApiWorkspaceContext,
   invalidateApiCache,
   setApiWorkspaceContext,
 } from '../services/api.js';
+
+const SESSION_SNAPSHOT_KEY = 'bta_session_snap_v1';
+
+function getTokenFingerprint(tok) {
+  if (!tok || typeof tok !== 'string') return '';
+  return `${tok.length}:${tok.slice(-16)}`;
+}
+
+function readWarmSessionSnapshot(activeToken) {
+  if (!activeToken || typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(SESSION_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const snap = JSON.parse(raw);
+    if (!snap || snap.fp !== getTokenFingerprint(activeToken) || !snap.user || snap.user.must_change_password) {
+      return null;
+    }
+    return snap;
+  } catch {
+    return null;
+  }
+}
+
+function writeWarmSessionSnapshot(activeToken, payload) {
+  if (!activeToken || typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(
+      SESSION_SNAPSHOT_KEY,
+      JSON.stringify({
+        fp: getTokenFingerprint(activeToken),
+        user: payload.user || null,
+        memberships: Array.isArray(payload.memberships) ? payload.memberships : [],
+        workspace: payload.workspace || null,
+        savedAt: Date.now(),
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearWarmSessionSnapshot() {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem(SESSION_SNAPSHOT_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 const AuthContext = createContext(null);
 
@@ -25,26 +72,33 @@ function resolveTargetBusinessId(membershipsList = [], preferredId = null) {
 }
 
 export function AuthProvider({ children }) {
+  const initialTokenRef = useRef(
+    localStorage.getItem('biztrade_token') || localStorage.getItem('bizflow_token') || ''
+  );
+  const initialSnapshotRef = useRef(readWarmSessionSnapshot(initialTokenRef.current));
+
   const [token, setToken] = useState(() => {
-    const t = localStorage.getItem('biztrade_token') || localStorage.getItem('bizflow_token') || '';
+    const t = initialTokenRef.current;
     if (t) setApiWorkspaceContext({ token: t });
     return t;
   });
-  const [user, setUser] = useState(null);
-  const [memberships, setMemberships] = useState([]);
+  const [user, setUser] = useState(() => initialSnapshotRef.current?.user || null);
+  const [memberships, setMemberships] = useState(() => initialSnapshotRef.current?.memberships || []);
   const [activeBusinessId, setActiveBusinessId] = useState(() => {
     const saved = localStorage.getItem('biztrade_business_id') || localStorage.getItem('bizflow_business_id');
-    const id = saved ? Number(saved) : null;
+    const id = saved
+      ? Number(saved)
+      : resolveTargetBusinessId(initialSnapshotRef.current?.memberships || []);
     if (id) setApiWorkspaceContext({ businessId: id });
     return id;
   });
   const [activeBranchId, setActiveBranchId] = useState(() => {
     const saved = localStorage.getItem('biztrade_branch_id') || localStorage.getItem('bizflow_branch_id');
-    const id = saved ? Number(saved) : null;
+    const id = saved ? Number(saved) : Number(initialSnapshotRef.current?.workspace?.activeBranchId || 0) || null;
     if (id) setApiWorkspaceContext({ branchId: id });
     return id;
   });
-  const [workspace, setWorkspace] = useState(null);
+  const [workspace, setWorkspace] = useState(() => initialSnapshotRef.current?.workspace || null);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -53,7 +107,9 @@ export function AuthProvider({ children }) {
   );
   const [socket, setSocket] = useState(null);
   const [socketConnected, setSocketConnected] = useState(false);
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem('biztrade_token') || localStorage.getItem('bizflow_token')));
+  const [loading, setLoading] = useState(() =>
+    Boolean(initialTokenRef.current) && !initialSnapshotRef.current
+  );
   const logoutPromiseRef = useRef(null);
   const activeBusinessIdRef = useRef(activeBusinessId);
 
@@ -65,9 +121,7 @@ export function AuthProvider({ children }) {
     const next = normalizeLanguage(lang);
     setLanguage(next);
     localStorage.setItem('biztrade_lang', next);
-    if (i18n.language !== next) {
-      i18n.changeLanguage(next);
-    }
+    void setAppLanguage(next);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = next;
     }
@@ -207,11 +261,22 @@ export function AuthProvider({ children }) {
             Number(speculativeWorkspace?.activeBranchId || speculativeWorkspace?.branches?.[0]?.id || savedBranch || 0) ||
             null;
           syncWorkspaceIds(targetBiz, resolvedBranch);
+          writeWarmSessionSnapshot(activeToken, {
+            user: data.user,
+            memberships: membershipsList,
+            workspace: speculativeWorkspace,
+          });
           refreshNotifications();
         } else {
-          await Promise.all([loadWorkspace(targetBiz), refreshNotifications()]);
+          const [loadedWs] = await Promise.all([loadWorkspace(targetBiz), refreshNotifications()]);
+          writeWarmSessionSnapshot(activeToken, {
+            user: data.user,
+            memberships: membershipsList,
+            workspace: loadedWs || null,
+          });
         }
       } else {
+        clearWarmSessionSnapshot();
         syncWorkspaceIds(null, null);
         setWorkspace(null);
         setNotifications([]);
@@ -219,6 +284,7 @@ export function AuthProvider({ children }) {
       }
       return data;
     } catch {
+      clearWarmSessionSnapshot();
       clearApiWorkspaceContext();
       localStorage.removeItem('biztrade_token');
       localStorage.removeItem('biztrade_business_id');
@@ -245,6 +311,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const onUnauthorized = () => {
+      clearWarmSessionSnapshot();
       clearApiWorkspaceContext();
       setToken('');
       setUser(null);
@@ -265,34 +332,57 @@ export function AuthProvider({ children }) {
       setSocketConnected(false);
       return undefined;
     }
-    const client = io({
-      auth: { token },
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 10_000,
-    });
+    let cancelled = false;
+    let client = null;
 
-    client.on('connect', () => {
-      setSocketConnected(true);
-      if (activeBusinessIdRef.current) {
-        client.emit('business:join', activeBusinessIdRef.current);
-      }
-    });
-    client.on('disconnect', () => {
-      setSocketConnected(false);
-    });
-    client.on('connect_error', () => {
-      setSocketConnected(false);
-    });
-    client.on('notification:new', (notif) => {
-      setNotifications((prev) => [notif, ...prev]);
-    });
+    import('socket.io-client')
+      .then(({ io }) => {
+        if (cancelled) return;
+        client = io({
+          auth: { token },
+          transports: ['websocket', 'polling'],
+          reconnection: true,
+          reconnectionAttempts: Infinity,
+          reconnectionDelay: 1000,
+          reconnectionDelayMax: 10_000,
+        });
 
-    setSocket(client);
+        let hasConnectedOnce = false;
+        client.on('connect', () => {
+          setSocketConnected(true);
+          if (activeBusinessIdRef.current) {
+            client.emit('business:join', activeBusinessIdRef.current);
+          }
+          if (hasConnectedOnce) {
+            refreshNotifications();
+          }
+          hasConnectedOnce = true;
+        });
+        client.on('disconnect', () => {
+          setSocketConnected(false);
+        });
+        client.on('connect_error', () => {
+          setSocketConnected(false);
+        });
+        client.on('notification:new', (notif) => {
+          if (!notif) return;
+          setNotifications((prev) => {
+            if (notif.id && prev.some((item) => item.id === notif.id)) {
+              return prev;
+            }
+            return [notif, ...prev].slice(0, 100);
+          });
+        });
+
+        setSocket(client);
+      })
+      .catch(() => {});
+
     return () => {
-      client.disconnect();
+      cancelled = true;
+      if (client) {
+        client.disconnect();
+      }
       setSocketConnected(false);
     };
   }, [token]);
@@ -335,7 +425,7 @@ export function AuthProvider({ children }) {
   };
 
   const loginWithGoogle = async () => {
-    const cred = await signInWithPopup(auth, googleAuthProvider);
+    const cred = await signInWithGooglePopup();
     const idToken = await cred.user.getIdToken();
     const { data } = await api.post(
       '/auth/firebase-google',
@@ -361,13 +451,24 @@ export function AuthProvider({ children }) {
       const targetBiz = resolveTargetBusinessId(newMemberships);
       if (targetBiz) {
         syncWorkspaceIds(targetBiz, undefined);
-        await loadWorkspace(targetBiz);
+        const [loadedWs] = await Promise.all([loadWorkspace(targetBiz), refreshNotifications()]);
+        writeWarmSessionSnapshot(newToken, {
+          user: newUser,
+          memberships: newMemberships,
+          workspace: loadedWs || null,
+        });
       } else {
         syncWorkspaceIds(null, null);
         setWorkspace(null);
+        writeWarmSessionSnapshot(newToken, {
+          user: newUser,
+          memberships: newMemberships,
+          workspace: null,
+        });
+        refreshNotifications();
       }
-      refreshNotifications();
     } else {
+      clearWarmSessionSnapshot();
       syncWorkspaceIds(null, null);
       setWorkspace(null);
     }
@@ -381,6 +482,7 @@ export function AuthProvider({ children }) {
       token || localStorage.getItem('biztrade_token') || localStorage.getItem('bizflow_token') || '';
 
     // Clear client workspace, storage, cache, and socket synchronously for instant logout UX
+    clearWarmSessionSnapshot();
     clearApiWorkspaceContext();
     invalidateApiCache();
     localStorage.removeItem('biztrade_token');
@@ -402,7 +504,7 @@ export function AuthProvider({ children }) {
     setWorkspace(null);
     setNotifications([]);
 
-    signOut(auth).catch(() => {});
+    void signOutFirebase();
 
     if (!activeToken) return Promise.resolve();
 

@@ -4,14 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { PlatformConfigProvider, usePlatformConfig } from './context/PlatformConfigContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import i18n from './i18n.js';
 import GlobalWatermark from './components/GlobalWatermark.jsx';
-import KeyboardShortcutsModal from './components/KeyboardShortcutsModal.jsx';
+import NetworkStatusBanner from './components/NetworkStatusBanner.jsx';
+import ScrollToTopButton from './components/ScrollToTopButton.jsx';
 import RouteSeoManager from './components/RouteSeoManager.jsx';
-import QuickSearchModal from './components/QuickSearchModal.jsx';
 import DataSkeleton from './components/DataSkeleton.jsx';
-import AppLayout from './layouts/AppLayout.jsx';
 import { clearLazyReloadFlag, lazyWithRetry } from './utils/lazyWithRetry.js';
 import { scheduleIdleTask, warmupCoreRoutes } from './utils/routePrefetch.js';
+const AppLayout = lazyWithRetry(() => import('./layouts/AppLayout.jsx'));
+const QuickSearchModal = lazyWithRetry(() => import('./components/QuickSearchModal.jsx'));
+const KeyboardShortcutsModal = lazyWithRetry(() => import('./components/KeyboardShortcutsModal.jsx'));
 const HomePage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.HomePage })));
 const AboutPage = lazyWithRetry(() => import('./pages/AboutPage.jsx'));
 const FeaturesPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.FeaturesPage })));
@@ -21,6 +24,7 @@ const LegalPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m)
 const TermsOfServicePage = lazyWithRetry(() => import('./pages/TermsOfServicePage.jsx'));
 const PublicBusinessesPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PublicBusinessesPage })));
 const PublicBusinessDetailPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PublicBusinessDetailPage })));
+const PublicProductsPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.PublicProductsPage })));
 const TrackOrderPage = lazyWithRetry(() => import('./pages/PublicPages.jsx').then((m) => ({ default: m.TrackOrderPage })));
 const PublicJobsPage = lazyWithRetry(() => import('./pages/JobsPages.jsx').then((m) => ({ default: m.PublicJobsPage })));
 const PublicJobDetailPage = lazyWithRetry(() => import('./pages/JobsPages.jsx').then((m) => ({ default: m.PublicJobDetailPage })));
@@ -49,6 +53,7 @@ const MyPayrollPage = lazyWithRetry(() => import('./modules/payroll/MyPayrollPag
 const EmployeesPage = lazyWithRetry(() => import('./modules/employees/EmployeesPage.jsx'));
 const BranchesPage = lazyWithRetry(() => import('./modules/branches/BranchesPage.jsx'));
 const TasksPage = lazyWithRetry(() => import('./modules/tasks/TasksPage.jsx'));
+const MessagesPage = lazyWithRetry(() => import('./modules/messages/MessagesPage.jsx'));
 const ReportsPage = lazyWithRetry(() => import('./modules/reports/ReportsPage.jsx'));
 const AiAssistantPage = lazyWithRetry(() => import('./modules/ai/AiAssistantPage.jsx'));
 const NotificationsPage = lazyWithRetry(() => import('./modules/notifications/NotificationsPage.jsx'));
@@ -60,42 +65,84 @@ const RecruitmentPage = lazyWithRetry(() => import('./modules/recruitment/Recrui
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorRef: '', copied: false };
+    this.copyTimer = null;
   }
 
   static getDerivedStateFromError() {
-    return { hasError: true };
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+    return { hasError: true, errorRef: `BTA-ERR-${code}`, copied: false };
   }
 
   componentDidCatch(error) {
-    console.error('[AppErrorBoundary]', error);
+    console.error('[AppErrorBoundary]', this.state.errorRef || 'ERR', error);
   }
 
   componentDidUpdate(prevProps) {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false });
+      this.setState({ hasError: false, errorRef: '', copied: false });
     }
   }
+
+  componentWillUnmount() {
+    if (this.copyTimer) clearTimeout(this.copyTimer);
+  }
+
+  handleCopyRef = async () => {
+    const ref = this.state.errorRef;
+    if (!ref) return;
+    try {
+      await navigator.clipboard?.writeText(ref);
+      this.setState({ copied: true });
+      if (this.copyTimer) clearTimeout(this.copyTimer);
+      this.copyTimer = setTimeout(() => this.setState({ copied: false }), 2500);
+    } catch {
+      // Clipboard API unavailable in restricted contexts
+    }
+  };
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
-          <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center space-y-4">
-            <h1 className="text-lg font-bold text-[#0B192C] dark:text-white">BizTrade Africa</h1>
+        <div
+          role="alert"
+          className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-6"
+        >
+          <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center space-y-4 shadow-sm">
+            <h1 className="text-lg font-bold text-[#0B192C] dark:text-white">
+              {i18n.t('common.errorBoundaryTitle', { defaultValue: 'Temporary Display Error' })}
+            </h1>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              A temporary display error occurred while loading this page.
+              {i18n.t('common.errorBoundaryDesc', {
+                defaultValue: 'A temporary display error occurred while rendering this section.',
+              })}
             </p>
-            <div className="flex items-center justify-center gap-2.5">
+            {this.state.errorRef && (
+              <div className="flex items-center justify-center gap-2 text-xs">
+                <span className="font-mono px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                  {this.state.errorRef}
+                </span>
+                <button
+                  type="button"
+                  onClick={this.handleCopyRef}
+                  className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  {this.state.copied
+                    ? i18n.t('common.copiedRef', { defaultValue: 'Copied' })
+                    : i18n.t('common.copyRef', { defaultValue: 'Copy Ref' })}
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => {
                   clearLazyReloadFlag();
-                  this.setState({ hasError: false });
+                  this.setState({ hasError: false, errorRef: '', copied: false });
                 }}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
-                Try Again
+                {i18n.t('common.retry', { defaultValue: 'Retry' })}
               </button>
               <button
                 type="button"
@@ -103,10 +150,16 @@ class AppErrorBoundary extends Component {
                   clearLazyReloadFlag();
                   window.location.reload();
                 }}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 transition-colors cursor-pointer"
               >
-                Reload Page
+                {i18n.t('common.reloadPage', { defaultValue: 'Reload Page' })}
               </button>
+              <a
+                href="/"
+                className="px-4 py-2 text-xs font-semibold text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800 rounded-lg hover:bg-sky-50 dark:hover:bg-sky-950/40 transition-colors"
+              >
+                {i18n.t('common.goHome', { defaultValue: 'Go Home' })}
+              </a>
             </div>
           </div>
         </div>
@@ -362,15 +415,24 @@ function AppShell({ searchOpen, setSearchOpen }) {
   return (
     <>
       <RouteSeoManager />
-      <QuickSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <KeyboardShortcutsModal
-        open={shortcutsOpen}
-        onClose={() => setShortcutsOpen(false)}
-        onTriggerNewItem={triggerNewItem}
-        onTriggerSearch={triggerGlobalSearch}
-        onTriggerHome={triggerHome}
-        inWorkspace={inWorkspace}
-      />
+      <NetworkStatusBanner />
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <QuickSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+        </Suspense>
+      )}
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsModal
+            open={shortcutsOpen}
+            onClose={() => setShortcutsOpen(false)}
+            onTriggerNewItem={triggerNewItem}
+            onTriggerSearch={triggerGlobalSearch}
+            onTriggerHome={triggerHome}
+            inWorkspace={inWorkspace}
+          />
+        </Suspense>
+      )}
       <GlobalWatermark />
       {user?.is_platform_admin && isDevelopmentMode && (
         <div className="bg-amber-500 text-slate-950 text-xs font-semibold px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 no-print">
@@ -392,6 +454,7 @@ function AppShell({ searchOpen, setSearchOpen }) {
             <Routes>
               {/* Public Website Routes */}
               <Route path="/" element={<HomePage />} />
+              <Route path="/products" element={<PublicProductsPage />} />
               <Route path="/businesses" element={<PublicBusinessesPage />} />
               <Route path="/businesses/:slug" element={<PublicBusinessDetailPage />} />
               <Route path="/jobs" element={<PublicJobsPage />} />
@@ -470,6 +533,7 @@ function AppShell({ searchOpen, setSearchOpen }) {
                 <Route path="ads" element={<AdvertisementsPage />} />
                 <Route path="onboarding" element={<BusinessOnboardingPage />} />
                 <Route path="tasks" element={<TasksPage />} />
+                <Route path="messages" element={<MessagesPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="ai" element={<AiAssistantPage />} />
                 <Route path="notifications" element={<NotificationsPage />} />
@@ -489,6 +553,7 @@ function AppShell({ searchOpen, setSearchOpen }) {
           </div>
         </Suspense>
       </AppErrorBoundary>
+      <ScrollToTopButton />
     </>
   );
 }

@@ -9,6 +9,7 @@ export function validateRequest(req, res, next) {
       error: errors.array()[0].msg || 'Validation failed',
       code: 'VALIDATION_ERROR',
       details: errors.array(),
+      ...(req.requestId ? { requestId: req.requestId } : {}),
     });
   }
   next();
@@ -92,6 +93,7 @@ export function errorHandler(err, req, res, _next) {
           category: 'error',
           module: req.path || 'api',
           message: `Unhandled server error (${status}) on ${req.method} ${req.originalUrl}: ${String(err?.message || '').slice(0, 180)}`,
+          meta: { statusCode: status, requestId: req.requestId || null },
           notifySuperAdmins: true,
         })
       )
@@ -100,5 +102,6 @@ export function errorHandler(err, req, res, _next) {
   res.status(status).json({
     error: status >= 500 && status !== 503 && !err.expose ? 'Something went wrong on our end. Please try again shortly.' : message,
     ...(code ? { code } : {}),
+    ...(req.requestId ? { requestId: req.requestId } : {}),
   });
 }

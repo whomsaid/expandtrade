@@ -26,12 +26,17 @@ export default defineConfig(() => {
         'socket.io-client',
       ],
     },
+    esbuild: {
+      legalComments: 'none',
+    },
     build: {
       target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
       minify: 'esbuild',
       cssMinify: true,
       cssCodeSplit: true,
       assetsInlineLimit: 4096,
+      modulePreload: { polyfill: false },
+      reportCompressedSize: false,
       rollupOptions: {
         output: {
           manualChunks(id) {
@@ -44,6 +49,8 @@ export default defineConfig(() => {
             if (id.includes('lucide-react')) return 'vendor-icons';
             if (id.includes('socket.io-client') || id.includes('engine.io-client')) return 'vendor-socket';
             if (id.includes('react-router')) return 'vendor-router';
+            if (id.includes('/xlsx/')) return 'vendor-xlsx';
+            if (id.includes('/motion/') || id.includes('framer-motion')) return 'vendor-motion';
           },
         },
       },

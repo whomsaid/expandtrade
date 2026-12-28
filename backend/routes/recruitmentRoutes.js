@@ -9,6 +9,7 @@ import { env } from '../config/env.js';
 import { authenticate, requireProfileImage } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/errorHandler.js';
 import { requireBusiness, requirePermission } from '../middleware/tenant.js';
+import { getOrCompute } from '../services/cacheService.js';
 import {
   RECRUITMENT_DIR,
   certificateUpload,
@@ -221,52 +222,62 @@ router.get('/public/jobs', async (req, res, next) => {
     const employmentType = String(req.query.employment_type || '').trim();
     const workMode = String(req.query.work_mode || '').trim();
 
-    let sql = `
-      SELECT v.*, b.name AS business_name, b.slug AS business_slug, b.logo_url AS business_logo,
-             b.category AS business_category, b.district AS business_district, b.country AS business_country,
-             br.name AS branch_name
-      FROM job_vacancies v
-      JOIN businesses b ON b.id = v.business_id
-      LEFT JOIN branches br ON br.id = v.branch_id
-      WHERE v.status = 'published'
-        AND b.status = 'active'
-        AND b.is_public_listed = 1
-        AND b.deleted_at IS NULL
-    `;
-    const params = [];
+    const cacheKey = `public:jobs:${q}:${businessId || ''}:${employmentType}:${workMode}`;
+    const payload = await getOrCompute(cacheKey, 15_000, async () => {
+      let sql = `
+        SELECT v.*, b.name AS business_name, b.slug AS business_slug, b.logo_url AS business_logo,
+               b.category AS business_category, b.district AS business_district, b.country AS business_country,
+               br.name AS branch_name
+        FROM job_vacancies v
+        JOIN businesses b ON b.id = v.business_id
+        LEFT JOIN branches br ON br.id = v.branch_id
+        WHERE v.status = 'published'
+          AND b.status = 'active'
+          AND b.is_public_listed = 1
+          AND b.deleted_at IS NULL
+      `;
+      const params = [];
 
-    if (businessId) {
-      sql += ' AND v.business_id = ?';
-      params.push(businessId);
-    }
-    if (employmentType) {
-      sql += ' AND v.employment_type = ?';
-      params.push(employmentType);
-    }
-    if (workMode) {
-      sql += ' AND v.work_mode = ?';
-      params.push(workMode);
-    }
-    if (q) {
-      sql += ` AND (LOWER(v.title) LIKE ? OR LOWER(COALESCE(v.department, '')) LIKE ? OR LOWER(v.location) LIKE ? OR LOWER(b.name) LIKE ? OR LOWER(v.description) LIKE ?)`;
-      params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
-    }
+      if (businessId) {
+        sql += ' AND v.business_id = ?';
+        params.push(businessId);
+      }
+      if (employmentType) {
+        sql += ' AND v.employment_type = ?';
+        params.push(employmentType);
+      }
+      if (workMode) {
+        sql += ' AND v.work_mode = ?';
+        params.push(workMode);
+      }
+      if (q) {
+        sql += ` AND (LOWER(v.title) LIKE ? OR LOWER(COALESCE(v.department, '')) LIKE ? OR LOWER(v.location) LIKE ? OR LOWER(b.name) LIKE ? OR LOWER(v.description) LIKE ?)`;
+        params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
+      }
 
-    sql += ' ORDER BY COALESCE(v.published_at, v.created_at) DESC, v.id DESC LIMIT 120';
-    const rows = await query(sql, params);
+      sql += ' ORDER BY COALESCE(v.published_at, v.created_at) DESC, v.id DESC LIMIT 120';
 
-    const businesses = await query(
-      `SELECT DISTINCT b.id, b.name
-       FROM job_vacancies v
-       JOIN businesses b ON b.id = v.business_id
-       WHERE v.status = 'published' AND b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL
-       ORDER BY b.name ASC`
-    );
+      const [rows, businesses] = await Promise.all([
+        query(sql, params),
+        getOrCompute('public:jobs:businesses', 45_000, () =>
+          query(
+            `SELECT DISTINCT b.id, b.name
+             FROM job_vacancies v
+             JOIN businesses b ON b.id = v.business_id
+             WHERE v.status = 'published' AND b.status = 'active' AND b.is_public_listed = 1 AND b.deleted_at IS NULL
+             ORDER BY b.name ASC`
+          )
+        ),
+      ]);
 
-    res.json({
-      vacancies: rows.map(formatVacancy),
-      businesses,
+      return {
+        vacancies: rows.map(formatVacancy),
+        businesses,
+      };
     });
+
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=45');
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -276,24 +287,29 @@ router.get('/public/jobs/:id', async (req, res, next) => {
   try {
     const idParam = String(req.params.id || '').trim();
     const numericId = Number(idParam);
-    const row = await queryOne(
-      `SELECT v.*, b.name AS business_name, b.slug AS business_slug, b.logo_url AS business_logo,
-              b.category AS business_category, b.description AS business_description,
-              b.district AS business_district, b.province AS business_province, b.country AS business_country,
-              b.physical_address AS business_address, b.operating_hours AS business_hours,
-              br.name AS branch_name
-       FROM job_vacancies v
-       JOIN businesses b ON b.id = v.business_id
-       LEFT JOIN branches br ON br.id = v.branch_id
-       WHERE ${!Number.isNaN(numericId) && numericId > 0 ? 'v.id = ?' : 'v.slug = ?'}
-         AND v.status = 'published'
-         AND b.status = 'active'
-         AND b.is_public_listed = 1
-         AND b.deleted_at IS NULL`,
-      [!Number.isNaN(numericId) && numericId > 0 ? numericId : idParam]
-    );
+    const isNumeric = !Number.isNaN(numericId) && numericId > 0;
 
-    if (!row) {
+    const vacancy = await getOrCompute(`public:job:${idParam}`, 15_000, async () => {
+      const row = await queryOne(
+        `SELECT v.*, b.name AS business_name, b.slug AS business_slug, b.logo_url AS business_logo,
+                b.category AS business_category, b.description AS business_description,
+                b.district AS business_district, b.province AS business_province, b.country AS business_country,
+                b.physical_address AS business_address, b.operating_hours AS business_hours,
+                br.name AS branch_name
+         FROM job_vacancies v
+         JOIN businesses b ON b.id = v.business_id
+         LEFT JOIN branches br ON br.id = v.branch_id
+         WHERE ${isNumeric ? 'v.id = ?' : 'v.slug = ?'}
+           AND v.status = 'published'
+           AND b.status = 'active'
+           AND b.is_public_listed = 1
+           AND b.deleted_at IS NULL`,
+        [isNumeric ? numericId : idParam]
+      );
+      return row ? formatVacancy(row) : null;
+    });
+
+    if (!vacancy) {
       return res.status(404).json({ error: 'Job vacancy not found or no longer accepting applications.' });
     }
 
@@ -306,12 +322,14 @@ router.get('/public/jobs/:id', async (req, res, next) => {
          WHERE vacancy_id = ? AND applicant_user_id = ?
          ORDER BY CASE WHEN status = 'draft' THEN 0 ELSE 1 END, id DESC
          LIMIT 1`,
-        [row.id, optUser.id]
+        [vacancy.id, optUser.id]
       );
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=45');
     }
 
     res.json({
-      vacancy: formatVacancy(row),
+      vacancy,
       existing_application: existingApplication,
     });
   } catch (err) {

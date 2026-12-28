@@ -549,6 +549,23 @@ CREATE TABLE IF NOT EXISTS refunds (
   FOREIGN KEY (sale_id) REFERENCES sales(id)
 );
 
+CREATE TABLE IF NOT EXISTS cashier_shifts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  business_id INTEGER NOT NULL,
+  branch_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  opening_cash REAL NOT NULL DEFAULT 0,
+  closing_cash REAL NULL,
+  expected_cash REAL NULL,
+  notes TEXT NULL,
+  opened_at TEXT NOT NULL DEFAULT (datetime('now')),
+  closed_at TEXT NULL,
+  FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,
+  FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS receipts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   business_id INTEGER NOT NULL,
@@ -1412,6 +1429,22 @@ async function ensureMySqlSchemaAndIndexes(pool) {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS cashier_shifts (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      business_id INT NOT NULL,
+      branch_id INT NOT NULL,
+      user_id INT NOT NULL,
+      status VARCHAR(24) NOT NULL DEFAULT 'open',
+      opening_cash DOUBLE NOT NULL DEFAULT 0,
+      closing_cash DOUBLE NULL,
+      expected_cash DOUBLE NULL,
+      notes TEXT NULL,
+      opened_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      closed_at DATETIME NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
   const ensureMySqlColumn = async (table, col, ddl) => {
     try {
       const [rows] = await pool.query(
@@ -1458,6 +1491,7 @@ async function ensureMySqlSchemaAndIndexes(pool) {
     ['customers', 'idx_customers_biz_phone', 'business_id, phone'],
     ['monitoring_events', 'idx_mon_events_created', 'severity, category, id DESC'],
     ['monitoring_runs', 'idx_mon_runs_created', 'id DESC'],
+    ['cashier_shifts', 'idx_cashier_shifts_biz_branch', 'business_id, branch_id, status'],
   ];
 
   for (const [table, indexName, cols] of indexes) {
@@ -1536,6 +1570,7 @@ const SHARED_INDEXES_SQL = `
   CREATE INDEX IF NOT EXISTS idx_customers_biz_phone ON customers(business_id, phone);
   CREATE INDEX IF NOT EXISTS idx_mon_events_created ON monitoring_events(severity, category, id DESC);
   CREATE INDEX IF NOT EXISTS idx_mon_runs_created ON monitoring_runs(id DESC);
+  CREATE INDEX IF NOT EXISTS idx_cashier_shifts_biz_branch ON cashier_shifts(business_id, branch_id, status);
 `;
 
 export function buildPostgresSchemaSql() {
@@ -1635,8 +1670,8 @@ export async function initDatabase() {
         user: env.sql.user,
         password: env.sql.password,
         database: env.sql.database,
-        max: 15,
-        idleTimeoutMillis: 10_000,
+        max: 20,
+        idleTimeoutMillis: 30_000,
         connectionTimeoutMillis: 15_000,
         keepAlive: true,
         keepAliveInitialDelayMillis: 10_000,
@@ -1906,19 +1941,35 @@ export function adaptSqlForPostgres(sql, forExecute = false) {
   return out;
 }
 
+const ADAPTED_SQL_CACHE_LIMIT = 2000;
+const adaptedSqlCache = new Map();
+
 function adaptSqlForDialect(sql, forExecute = false) {
+  if (activeDialect === 'sqlite') return sql;
+  const cacheKey = `${activeDialect}:${forExecute ? 1 : 0}:${sql}`;
+  const cached = adaptedSqlCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  let adapted;
   if (activeDialect === 'postgres') {
-    return adaptSqlForPostgres(sql, forExecute);
+    adapted = adaptSqlForPostgres(sql, forExecute);
+  } else {
+    adapted = sql
+      .replace(/datetime\(\s*'now'\s*,\s*'\+(\d+)\s+days'\s*\)/gi, 'DATE_ADD(NOW(), INTERVAL $1 DAY)')
+      .replace(/datetime\(\s*'now'\s*,\s*'-(\d+)\s+days'\s*\)/gi, 'DATE_SUB(NOW(), INTERVAL $1 DAY)')
+      .replace(/datetime\(\s*'now'\s*\)/gi, 'NOW()')
+      .replace(/date\(\s*'now'\s*\)/gi, 'CURDATE()')
+      .replace(/strftime\(\s*'%Y-%m'\s*,\s*([^)]+)\)/gi, "DATE_FORMAT($1, '%Y-%m')")
+      .replace(/strftime\(\s*'%Y'\s*,\s*([^)]+)\)/gi, "DATE_FORMAT($1, '%Y')")
+      .replace(/MAX\(\s*0\s*,/gi, 'GREATEST(0,');
   }
-  if (activeDialect !== 'mysql') return sql;
-  return sql
-    .replace(/datetime\(\s*'now'\s*,\s*'\+(\d+)\s+days'\s*\)/gi, 'DATE_ADD(NOW(), INTERVAL $1 DAY)')
-    .replace(/datetime\(\s*'now'\s*,\s*'-(\d+)\s+days'\s*\)/gi, 'DATE_SUB(NOW(), INTERVAL $1 DAY)')
-    .replace(/datetime\(\s*'now'\s*\)/gi, 'NOW()')
-    .replace(/date\(\s*'now'\s*\)/gi, 'CURDATE()')
-    .replace(/strftime\(\s*'%Y-%m'\s*,\s*([^)]+)\)/gi, "DATE_FORMAT($1, '%Y-%m')")
-    .replace(/strftime\(\s*'%Y'\s*,\s*([^)]+)\)/gi, "DATE_FORMAT($1, '%Y')")
-    .replace(/MAX\(\s*0\s*,/gi, 'GREATEST(0,');
+
+  if (adaptedSqlCache.size >= ADAPTED_SQL_CACHE_LIMIT) {
+    const oldestKey = adaptedSqlCache.keys().next().value;
+    if (oldestKey !== undefined) adaptedSqlCache.delete(oldestKey);
+  }
+  adaptedSqlCache.set(cacheKey, adapted);
+  return adapted;
 }
 
 function normalizeParams(params = []) {

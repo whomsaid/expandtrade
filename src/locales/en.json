@@ -73,7 +73,17 @@
     "loadingSection": "Loading section...",
     "errorBoundaryTitle": "Temporary Display Error",
     "errorBoundaryDesc": "A temporary display error occurred while rendering this section.",
-    "reloadPage": "Reload Page"
+    "reloadPage": "Reload Page",
+    "goHome": "Go Home",
+    "copyRef": "Copy Ref",
+    "copiedRef": "Copied",
+    "scrollToTop": "Scroll to top"
+  },
+  "network": {
+    "offlineMessage": "You appear to be offline. Changes may not save until connection returns.",
+    "retryBtn": "Retry",
+    "checking": "Checking...",
+    "backOnline": "Connection restored. You are back online."
   },
   "theme": {
     "ariaLabel": "Theme appearance",
@@ -132,7 +142,8 @@
     "recruitment": "HR & Jobs",
     "branches": "Branches",
     "ads": "Video Ads",
-    "tasks": "Tasks & Chat",
+    "tasks": "Tasks",
+    "messages": "Messages & Chat",
     "whatsapp": "WhatsApp",
     "reports": "Reports",
     "ai": "AI Advisor",
@@ -613,10 +624,22 @@
       "Small and Medium Enterprises (SMEs)"
     ],
     "proofStats": [
-      { "value": "17+", "label": "Integrated ERP & POS Modules" },
-      { "value": "4", "label": "Connected Role Portals" },
-      { "value": "3", "label": "Supported Languages (EN / FR / RW)" },
-      { "value": "100%", "label": "Multi-Branch Tenant Isolation" }
+      {
+        "value": "17+",
+        "label": "Integrated ERP & POS Modules"
+      },
+      {
+        "value": "4",
+        "label": "Connected Role Portals"
+      },
+      {
+        "value": "3",
+        "label": "Supported Languages (EN / FR / RW)"
+      },
+      {
+        "value": "100%",
+        "label": "Multi-Branch Tenant Isolation"
+      }
     ],
     "exploreDirectory": "Explore Directory",
     "croEyebrow": "Ready for Structured Growth?",
@@ -812,10 +835,22 @@
       "ctaSecondary": "Browse Businesses",
       "ctaContact": "Request Business Onboarding",
       "highlights": [
-        { "value": "17+ Modules", "label": "POS, stock, finance, payroll, ads & AI" },
-        { "value": "4 Connected Portals", "label": "Business, Staff, Customer & PSACC" },
-        { "value": "3 Languages", "label": "English, Français & Kinyarwanda" },
-        { "value": "Multi-Tenant Isolation", "label": "Dedicated records per verified business" }
+        {
+          "value": "17+ Modules",
+          "label": "POS, stock, finance, payroll, ads & AI"
+        },
+        {
+          "value": "4 Connected Portals",
+          "label": "Business, Staff, Customer & PSACC"
+        },
+        {
+          "value": "3 Languages",
+          "label": "English, Français & Kinyarwanda"
+        },
+        {
+          "value": "Multi-Tenant Isolation",
+          "label": "Dedicated records per verified business"
+        }
       ],
       "purposeEyebrow": "Purpose & Direction",
       "purposeTitle": "Why BizTrade Africa Exists",
@@ -857,8 +892,14 @@
           "title": "Point of Sale, Storefronts & Video Advertising",
           "desc": "Run counter checkouts with barcode lookup, SKU search, authorized discounts, and split or partial payments across Cash, Card, MTN MoMo, and Airtel Money. Publish online product catalogs, accept directory orders, track deliveries, and upload chunk-resilient promotional video campaigns.",
           "links": [
-            { "label": "View Businesses Directory", "to": "/businesses" },
-            { "label": "Track an Order", "to": "/track-order" }
+            {
+              "label": "View Businesses Directory",
+              "to": "/businesses"
+            },
+            {
+              "label": "Track an Order",
+              "to": "/track-order"
+            }
           ]
         },
         {
@@ -866,7 +907,10 @@
           "title": "Multi-Branch Inventory & Supply Chain",
           "desc": "Manage headquarters and regional outlets under one tenant with branch-isolated quantities, low-stock alerts, immutable stock movement ledgers, inter-branch inventory transfers, supplier directories, purchase orders, and weighted-cost goods receiving.",
           "links": [
-            { "label": "Explore Operational Modules", "to": "/features" }
+            {
+              "label": "Explore Operational Modules",
+              "to": "/features"
+            }
           ]
         },
         {
@@ -874,7 +918,10 @@
           "title": "Finance, Payroll & Executive Analytics",
           "desc": "Track sales revenue, cost of goods sold, gross profit, non-sales income, manager-approved operating expenses, customer credit receivables, and supplier payables. Run recurring staff payroll schedules with payslips, compare branch performance, and export full P&L CSV reports.",
           "links": [
-            { "label": "Compare RWF Plans", "to": "/pricing" }
+            {
+              "label": "Compare RWF Plans",
+              "to": "/pricing"
+            }
           ]
         },
         {
@@ -882,7 +929,10 @@
           "title": "Workforce, Recruitment, AI Advisor & Security",
           "desc": "Assign granular RBAC permissions to staff, publish verified job openings on the Careers & Jobs portal, review applicants, coordinate teams with tasks and internal messaging channels, receive real-time alerts, and query live workspace data via the AI Business Advisor.",
           "links": [
-            { "label": "Explore Open Jobs", "to": "/jobs" }
+            {
+              "label": "Explore Open Jobs",
+              "to": "/jobs"
+            }
           ]
         }
       ],
@@ -1290,7 +1340,10 @@
           "Material policy updates will be published on this page with an updated Effective Date."
         ]
       }
-    ]
+    ],
+    "orderOnline": "Order Online",
+    "viewInStore": "View in Storefront",
+    "zoomProductImage": "Inspect {{name}} image"
   },
   "jobs": {
     "eyebrow": "BizTrade Africa Careers",
@@ -1514,7 +1567,8 @@
     "transactionsLabel": "orders",
     "autoSyncOn": "Auto-Sync: On",
     "autoSyncOff": "Auto-Sync: Off",
-    "lastSyncedAt": "Updated {{time}}"
+    "lastSyncedAt": "Updated {{time}}",
+    "widgetBranchOverview": "Branch Overview"
   },
   "notifications": {
     "title": "Notifications",
@@ -1649,7 +1703,29 @@
     "rowValid": "Valid",
     "importingRows": "Importing...",
     "commitImportBtn": "Import Valid Products",
-    "importNoValidRows": "No valid rows found in the uploaded file."
+    "importNoValidRows": "No valid rows found in the uploaded file.",
+    "tabAllActive": "All Active",
+    "tabInStock": "In Stock",
+    "tabLowStock": "Low Stock",
+    "tabSoldOut": "Sold Out",
+    "tabArchived": "Archived",
+    "restockBtn": "Restock",
+    "restockModalTitle": "Quick Restock Product",
+    "restockQty": "Units to Add",
+    "restockReason": "Restock Note / Reference",
+    "restockReasonPlaceholder": "e.g. Supplier delivery #INV-204",
+    "restockSuccess": "{{name}} restocked (+{{qty}} units). Now available in POS & storefront.",
+    "restoreBtn": "Restore",
+    "restoreSuccess": "Product restored to active catalog.",
+    "viewTable": "Table",
+    "viewCards": "Cards",
+    "statusSoldOut": "Sold Out",
+    "soldOutSummaryHint": "Hidden from POS & web store",
+    "inStockSummaryHint": "Live for sale",
+    "lowStockSummaryHint": "Needs reorder soon",
+    "archivedSummaryHint": "Removed from catalog",
+    "currentStockLabel": "Current Branch Stock",
+    "applyRestock": "Confirm Restock"
   },
   "inventory": {
     "title": "Inventory & Stock Movements",
@@ -1721,11 +1797,30 @@
     "refPlaceholder": "Ref / MoMo ID",
     "receivableNotice": "Remaining balance of {{amount}} will be recorded as customer receivable.",
     "processingSale": "Processing Sale...",
-    "completeSale": "Complete Sale · {{amount}}"
+    "completeSale": "Complete Sale · {{amount}}",
+    "shiftActive": "Cashier Shift Open",
+    "shiftIdle": "No Active Shift Open",
+    "shiftFloatLabel": "Float {{amount}}",
+    "shiftSalesSummary": "{{count}} sales · {{total}}",
+    "otherActiveShifts": "{{count}} other cashier shift(s) active in branch",
+    "openShiftBtn": "Open Cashier Shift",
+    "closeShiftBtn": "Close & Reconcile Shift",
+    "openingFloatLabel": "Opening Cash Float ({{currency}})",
+    "closingFloatLabel": "Closing Counted Cash ({{currency}})",
+    "shiftNotesLabel": "Shift Handover Notes (optional)",
+    "shiftNotesPlaceholder": "Counter note, float verification, or handover details...",
+    "confirmOpenShift": "Start Shift",
+    "confirmCloseShift": "Close Shift",
+    "cartRestored": "Unsaved cart restored from your previous session.",
+    "showSoldOut": "Showing Sold Out",
+    "inStockOnlyLabel": "In Stock Only ({{count}} hidden)",
+    "soldOutNotice": "All {{count}} matching product(s) are currently sold out.",
+    "manageRestockLink": "Restock Sold Out"
   },
   "sales": {
     "title": "Sales & Receivables",
     "subtitle": "Track POS transactions, partial payments, receipts, and authorized refunds.",
+    "exportCsv": "Export CSV",
     "paymentRecorded": "Payment recorded against sale.",
     "refundProcessed": "Refund processed and inventory restocked.",
     "searchPlaceholder": "Search reference # or customer...",
@@ -1943,8 +2038,8 @@
     "sendInvite": "Send Activation Invite"
   },
   "tasks": {
-    "title": "Tasks & Internal Team Communication",
-    "subtitle": "Assign branch tasks, post operational announcements, and chat with authenticated colleagues.",
+    "title": "Tasks & Announcements",
+    "subtitle": "Assign branch tasks, filter deadlines by date, and publish team announcements.",
     "postAnnouncement": "Post Announcement",
     "assignTask": "Assign Task",
     "teamTasks": "Team Tasks ({{count}})",
@@ -1974,7 +2069,26 @@
     "readState": "Read",
     "sentState": "Sent",
     "allTeamChannel": "All Team (General Channel)",
-    "directToMember": "Direct: {{name}}"
+    "directToMember": "Direct: {{name}}",
+    "writingBadge": "Writing…",
+    "writingIdle": "Writing indicator ready",
+    "readSummary": "{{read}} / {{total}} read",
+    "readBy": "Read by {{name}}",
+    "userWriting": "{{name}} is writing…",
+    "twoUsersWriting": "{{name1}} and {{name2}} are writing…",
+    "manyUsersWriting": "{{count}} colleagues are writing…",
+    "colleagueFallback": "Colleague",
+    "openChatLink": "Team Chat",
+    "dateFilterAria": "Filter tasks and announcements by date",
+    "statusFilterAria": "Filter tasks by status",
+    "allStatuses": "All Statuses",
+    "presetAll": "All Dates",
+    "presetToday": "Today",
+    "preset7d": "7 Days",
+    "preset30d": "30 Days",
+    "presetCustom": "Custom",
+    "noFilteredTasks": "No tasks match your selected date or status filter.",
+    "noFilteredAnnouncements": "No announcements in the selected date range."
   },
   "ads": {
     "title": "Business Advertising Videos",
@@ -2675,6 +2789,7 @@
     "tabPlans": "Plans & Quotas",
     "tabSupport": "Tickets & Inquiries",
     "tabDiagnostics": "Live Diagnostics",
+    "tabSeeder": "Test Seeder",
     "tabSettings": "Platform Settings",
     "tabCredentials": "PSA Access",
     "catSuperAdmin": "PSA",
@@ -2912,10 +3027,62 @@
     "allowBizOnboardingLabel": "Allow new business onboarding inquiries",
     "autoBackupLabel": "Enable automated database backup policy",
     "maintenanceModeLabel": "Enable Platform Maintenance Mode (locks non-admin traffic)",
-    "maintenanceMsgLabel": "Public Maintenance Mode Notice"
+    "maintenanceMsgLabel": "Public Maintenance Mode Notice",
+    "seederLoading": "Loading Test Seeder status...",
+    "seederHeading": "Managed Test Data Seeder",
+    "seederDesc": "Populate, refresh, inspect, or cleanly purge realistic multi-tenant sample businesses, accounts, POS sales, orders, vacancies, and tickets for testing.",
+    "seederStateSeeded": "Seeded",
+    "seederStatePurged": "Purged",
+    "seederStateEmpty": "Empty",
+    "seederLastRun": "Last run: {{date}} by {{actor}}",
+    "seederSeedNowBtn": "Seed Test Data",
+    "seederTopUpBtn": "Top Up Missing Data",
+    "seederResetReseedBtn": "Reset & Reseed",
+    "seederRunningBtn": "Seeding...",
+    "seederPurgeBtn": "Purge Test Data",
+    "seederConfirmPurgeBtn": "Confirm Purge",
+    "seederAutoBootstrapLabel": "Automatically seed test data once when database has zero businesses (stays off if purged)",
+    "seederPacksTitle": "Seeder Data Packs to Include",
+    "seederPackBusinessesTitle": "Businesses, Branches & Product Catalog",
+    "seederPackBusinessesDesc": "3 sample Rwandan businesses, multi-branch setups, categories, suppliers, and inventory stock.",
+    "seederPackAccountsTitle": "Staff & Customer Test Accounts",
+    "seederPackAccountsDesc": "Verified Business Admins, Managers, Cashiers, Accountants, and Customers (@demo.biztrade.africa).",
+    "seederPackCommerceTitle": "POS Sales, Orders, Finance & Tasks",
+    "seederPackCommerceDesc": "Sample POS receipts, mobile money payments, customer marketplace orders, expenses, and tasks.",
+    "seederPackRecruitmentTitle": "Job Vacancies & Sample Applications",
+    "seederPackRecruitmentDesc": "Published job listings with realistic candidate profiles, education, experience, and skills.",
+    "seederPackSupportTitle": "Support Tickets & Contact Inquiries",
+    "seederPackSupportDesc": "Sample tickets and public prospect inquiries for Super Admin triage testing.",
+    "seederKpiBusinesses": "Test Businesses",
+    "seederKpiUsers": "Test Accounts",
+    "seederKpiProducts": "Test Products",
+    "seederKpiSales": "Test POS Sales",
+    "seederKpiOrders": "Test Orders",
+    "seederKpiVacancies": "Test Jobs",
+    "seederKpiSupport": "Test Tickets & Inquiries",
+    "seederBusinessesTitle": "Seeded Test Businesses ({{count}})",
+    "seederNoBusinesses": "No seeded test businesses active. Click \"Seed Test Data\" above to populate test workspaces.",
+    "seederAccountsTitle": "Test Account Credentials ({{count}})",
+    "seederAccountsDesc": "Use any verified test account below to sign in and test role-based dashboards or customer portal flows.",
+    "seederNoAccounts": "No seeded test accounts active.",
+    "seederPasswordLabel": "Test Password",
+    "seederCopyLogin": "Copy Email",
+    "seederCopyEmailBtn": "Copy Email",
+    "seederRunSuccess": "Test seeder data populated successfully.",
+    "seederPurgeSuccess": "All seeded test data has been purged cleanly.",
+    "seederConfigSaved": "Test seeder settings saved.",
+    "supportPhoneCountryHint": "Choose the country dial code for the application's global support phone.",
+    "supportPhoneOnWhatsapp": "Support phone is available on WhatsApp",
+    "supportPhoneWhatsappPreview": "Enabled — a WhatsApp button is displayed on the app's contact sections.",
+    "supportPhoneWhatsappHidden": "Disabled — WhatsApp button is hidden from public contact sections."
+  },
+  "phone": {
+    "countrySelectLabel": "Country dial code"
   },
   "whatsapp": {
     "chatOnWhatsApp": "Chat on WhatsApp",
+    "chatWithSupport": "WhatsApp Support",
+    "appContactDesc": "Direct chat with our support team",
     "availableOnRegisteredPhone": "My registered phone number is available on WhatsApp",
     "businessPhoneOnWhatsapp": "Registered business phone is available on WhatsApp",
     "contactButton": "WhatsApp",
@@ -3033,5 +3200,94 @@
     "closeTitle": "Close active dialog",
     "closeDesc": "Dismiss modals, search dropdowns, and overlays.",
     "footerTip": "Tip: Press / anytime to open this guide."
+  },
+  "branchOverview": {
+    "title": "Branch Overview",
+    "liveLabel": "Live",
+    "subtitle": "Real-time daily sales, low-stock alerts, and active cashier shifts per branch.",
+    "filterAria": "Filter branch cards",
+    "filterAll": "All ({{count}})",
+    "filterActiveShifts": "Active Shifts",
+    "filterLowStock": "Low Stock",
+    "totalDailySales": "Total Daily Sales",
+    "txCount": "{{count}} tx today",
+    "todayLabel": "Completed today",
+    "totalLowStock": "Low-Stock Alerts",
+    "branchesMonitored": "{{count}} branches monitored",
+    "reorderThreshold": "At or below min stock",
+    "activeCashierShifts": "Active Cashier Shifts",
+    "branchesActive": "{{active}} / {{total}} branches active",
+    "liveRegisters": "Open registers",
+    "shiftStatusActive": "Active Shift",
+    "shiftStatusIdle": "Idle",
+    "dailySales": "Daily Sales",
+    "lowStockCount": "Low-Stock Items",
+    "allStocked": "All {{total}} SKUs healthy",
+    "outOfTotal": "{{out}} out · {{total}} SKUs",
+    "cashierShiftLabel": "Cashier Shift Status",
+    "staffRatio": "{{active}} active / {{staff}} staff",
+    "noOpenRegister": "No open cashier register",
+    "openPosLink": "Open POS",
+    "checkStockLink": "Inventory",
+    "emptyFiltered": "No branches match the selected status filter.",
+    "chartTitle": "Daily Sales Comparison by Branch",
+    "chartLegendActive": "Active Shift",
+    "chartLegendIdle": "No Open Shift",
+    "txLabel": "Transactions",
+    "dateFilterAria": "Filter branch sales by date range",
+    "presetToday": "Today",
+    "presetYesterday": "Yesterday",
+    "preset7d": "7 Days",
+    "preset30d": "30 Days",
+    "presetCustom": "Custom",
+    "totalPeriodSales": "Total Period Sales",
+    "periodSales": "Period Sales",
+    "txCountPeriod": "{{count}} tx",
+    "chartTitlePeriod": "Branch Sales Comparison (Selected Period)"
+  },
+  "productsPublic": {
+    "homeEyebrow": "CLIENT MARKETPLACE",
+    "homeSectionTitle": "Featured Products Ready to Order",
+    "homeSectionDesc": "Inspect product photography, live stock availability, and transparent pricing from verified businesses.",
+    "browseAllCta": "Browse All Products",
+    "pageTitle": "Client Product Marketplace",
+    "pageSubtitle": "Explore {{count}} verified products with full photography and live stock availability.",
+    "searchPlaceholder": "Search products, SKUs, categories...",
+    "allStores": "All Verified Stores",
+    "sortPriceLowHigh": "Price: Low to High",
+    "sortPriceHighLow": "Price: High to Low",
+    "inStockOnly": "In stock only",
+    "emptyTitle": "No matching products found",
+    "emptyDesc": "Try clearing filters or searching by a different product name or category."
+  },
+  "messages": {
+    "title": "Messages & Team Chat",
+    "subtitle": "Dedicated real-time workspace messaging with writing indicators, read receipts, and date filtering.",
+    "goToTasks": "Tasks",
+    "conversationCount": "{{count}} messages",
+    "dateFilterAria": "Filter messages by date",
+    "presetAll": "All",
+    "presetToday": "Today",
+    "presetYesterday": "Yesterday",
+    "preset7d": "7 Days",
+    "preset30d": "30 Days",
+    "presetCustom": "Custom",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "searchPlaceholder": "Search messages or sender...",
+    "clearSearch": "Clear search",
+    "channelFilterAria": "Filter by channel or colleague",
+    "filterAllChannels": "All Channels",
+    "filterGeneralOnly": "General Channel",
+    "readFilterAria": "Filter by read status",
+    "readAll": "All Statuses",
+    "readOnly": "Read",
+    "unreadOnly": "Unread",
+    "emptyFiltered": "No messages match your active filters.",
+    "dayToday": "Today",
+    "dayYesterday": "Yesterday",
+    "youLabel": "You",
+    "recipientAria": "Choose message recipient",
+    "sendButton": "Send"
   }
 }

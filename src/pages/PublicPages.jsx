@@ -32,6 +32,8 @@ import {
   Users,
   Video,
   Wallet,
+  X,
+  ZoomIn,
 } from 'lucide-react';
 import PublicHeader from '../components/PublicHeader.jsx';
 import PublicFooter from '../components/PublicFooter.jsx';
@@ -39,18 +41,24 @@ import PageBreadcrumb from '../components/PageBreadcrumb.jsx';
 import { RevealBlock } from '../hooks/useRevealOnScroll.js';
 import StatusBadge from '../components/StatusBadge.jsx';
 import UserAvatar from '../components/UserAvatar.jsx';
+import ProductImage from '../components/ProductImage.jsx';
 import VideoAdPlayer from '../components/VideoAdPlayer.jsx';
 import WhatsAppContactButton from '../components/WhatsAppContactButton.jsx';
-import { buildBreadcrumbJsonLd, setDynamicSeo } from '../components/RouteSeoManager.jsx';
+import GlobalPhoneInput from '../components/GlobalPhoneInput.jsx';
+import { formatPhoneDisplay } from '../utils/phone.js';
+import { buildBreadcrumbJsonLd, setDynamicSeo, truncateMeta } from '../components/RouteSeoManager.jsx';
+import { resolveProductGallery } from '../utils/productImages.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { usePlatformConfig } from '../context/PlatformConfigContext.jsx';
-import { api, cachedGet } from '../services/api.js';
+import { api, cachedGet, invalidateApiCache } from '../services/api.js';
 import { formatDate, formatDateTime, formatMoney } from '../utils/format.js';
 import { prefetchRoute } from '../utils/routePrefetch.js';
 import { useExpandableList, useSortFeedback } from '../utils/listOrder.js';
 import ViewMoreFooter from '../components/ViewMoreFooter.jsx';
 import FaqAccordion from '../components/FaqAccordion.jsx';
 import DataSkeleton from '../components/DataSkeleton.jsx';
+import TiltCard from '../components/TiltCard.jsx';
+import { usePublicCatalogRealtime } from '../hooks/useRealtimeEvents.js';
 import heroKigaliImg from '../assets/images/hero_kigali_commerce_1794724575172.webp';
 import featurePosImg from '../assets/images/feature_pos_inventory_1794724576072.webp';
 import featureRetailPosImg from '../assets/images/feature_retail_pos_1795098957916.webp';
@@ -130,6 +138,115 @@ function FeatureCardMedia({ src, alt, icon: Icon }) {
   );
 }
 
+function ProductLightboxModal({ product, onClose }) {
+  const { t } = useTranslation();
+  const [activeIdx, setActiveIdx] = useState(0);
+  const gallery = useMemo(() => (product ? resolveProductGallery(product) : []), [product]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [product?.id]);
+
+  useEffect(() => {
+    if (!product) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [product, onClose]);
+
+  if (!product) return null;
+  const activeUrl = gallery[activeIdx] || gallery[0] || product.image_url;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={product.name}
+    >
+      <div
+        className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xl animate-scale-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-[#0B192C] dark:text-white truncate">{product.name}</h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {product.business_name ? `${product.business_name} · ` : ''}
+              {product.category_name || t('public.general')}
+              {product.sku ? ` · ${product.sku}` : ''}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.close')}
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <ProductImage
+          product={product}
+          src={activeUrl}
+          alt={product.name}
+          loading="eager"
+          className="aspect-[4/3] w-full bg-slate-100 dark:bg-slate-950"
+          imgClassName="object-contain"
+        />
+
+        <div className="p-4 sm:p-5 space-y-3 border-t border-slate-200 dark:border-slate-800">
+          {gallery.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {gallery.map((imgUrl, idx) => (
+                <button
+                  key={imgUrl + idx}
+                  type="button"
+                  onClick={() => setActiveIdx(idx)}
+                  className={`w-16 h-12 rounded-lg overflow-hidden border shrink-0 transition-colors ${
+                    idx === activeIdx
+                      ? 'border-sky-600 ring-2 ring-sky-500/40'
+                      : 'border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <ProductImage product={product} src={imgUrl} alt={`${product.name} view ${idx + 1}`} className="w-full h-full" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {product.description && (
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{product.description}</p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="text-base font-bold text-[#0B192C] dark:text-sky-300 tabular-nums">
+              {formatMoney(product.selling_price, product.currency_code || 'RWF')}
+              {product.unit ? (
+                <span className="text-xs font-normal text-slate-500 dark:text-slate-400"> / {product.unit}</span>
+              ) : null}
+            </div>
+            {product.business_slug && (
+              <Link
+                to={`/businesses/${product.business_slug}?q=${encodeURIComponent(product.name)}`}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500"
+              >
+                <span>{t('public.viewInStore')}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function HomePage() {
   const { t } = useTranslation();
   const { config } = usePlatformConfig();
@@ -144,6 +261,31 @@ export function HomePage() {
   const [contactStatus, setContactStatus] = useState({ type: '', text: '' });
   const [submittingContact, setSubmittingContact] = useState(false);
   const [showAllFeatures, setShowAllFeatures] = useState(false);
+  const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [lightboxProduct, setLightboxProduct] = useState(null);
+
+  const loadFeaturedProducts = useCallback(async () => {
+    try {
+      const res = await cachedGet('/public/products', { params: { limit: 6, sort: 'newest' }, ttlMs: 30_000 });
+      if (Array.isArray(res?.products)) {
+        setFeaturedProducts(res.products.slice(0, 6));
+      }
+    } catch {
+      // ignore background home refresh error
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFeaturedProducts();
+  }, [loadFeaturedProducts]);
+
+  usePublicCatalogRealtime(
+    () => {
+      invalidateApiCache('/public/products');
+      loadFeaturedProducts();
+    },
+    { debounceMs: 500 }
+  );
 
   const rawFeatures = t('public.features', { returnObjects: true });
   const platformFeatures = Array.isArray(rawFeatures) ? rawFeatures : [];
@@ -293,6 +435,91 @@ export function HomePage() {
                 </span>
               </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* Featured Client Products Showcase */}
+      {featuredProducts.length > 0 && (
+        <section aria-label={t('productsPublic.homeSectionTitle')} className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 py-14 sm:py-16">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="space-y-2 max-w-2xl">
+                <p className="text-xs font-semibold text-sky-700 dark:text-sky-400">
+                  {t('productsPublic.homeEyebrow')}
+                </p>
+                <h2 className="text-2xl lg:text-3xl font-bold tracking-tight text-[#0B192C] dark:text-white [text-wrap:balance]">
+                  {t('productsPublic.homeSectionTitle')}
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {t('productsPublic.homeSectionDesc')}
+                </p>
+              </div>
+              <Link
+                to="/products"
+                onMouseEnter={() => prefetchRoute('/products')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 whitespace-nowrap shrink-0 self-start sm:self-end"
+              >
+                <span>{t('productsPublic.browseAllCta')}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {featuredProducts.map((p, idx) => (
+                <TiltCard
+                  as="article"
+                  key={p.id}
+                  enterIndex={idx}
+                  maxTilt={5.5}
+                  className="group bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between hover:border-sky-500/40"
+                >
+                  <div>
+                    <div className="relative">
+                      <ProductImage
+                        product={p}
+                        className="aspect-[4/3] w-full border-b border-slate-200 dark:border-slate-800"
+                        imgClassName="transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setLightboxProduct(p)}
+                        aria-label={t('public.zoomProductImage', { name: p.name })}
+                        className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-slate-950/65 text-white opacity-90 hover:bg-slate-950 transition-colors"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="p-4 sm:p-5 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="truncate">{p.business_name}</span>
+                        <span className={`font-medium shrink-0 ${p.in_stock ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'}`}>
+                          {p.in_stock ? t('public.available') : t('public.outOfStock')}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-bold text-[#0B192C] dark:text-white leading-snug line-clamp-1">
+                        {p.name}
+                      </h3>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {p.category_name || t('public.general')} · {p.unit}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="px-4 sm:px-5 py-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <span className="text-sm font-bold text-[#0B192C] dark:text-sky-300 tabular-nums">
+                      {formatMoney(p.selling_price, p.currency_code)}
+                    </span>
+                    <Link
+                      to={`/businesses/${p.business_slug}?q=${encodeURIComponent(p.name)}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 dark:text-sky-400 hover:underline"
+                    >
+                      <span>{t('public.orderOnline')}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </TiltCard>
+              ))}
+            </div>
           </div>
         </section>
       )}
@@ -592,9 +819,22 @@ export function HomePage() {
                 </a>
               </div>
               {config.support_phone && (
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <Phone className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
-                  <span className="font-medium text-slate-900 dark:text-white tabular-nums">{config.support_phone}</span>
+                  <a
+                    href={`tel:${String(config.support_phone).replace(/\s+/g, '')}`}
+                    className="font-medium text-slate-900 dark:text-white tabular-nums hover:underline"
+                  >
+                    {formatPhoneDisplay(config.support_phone)}
+                  </a>
+                  {(String(config.support_phone_on_whatsapp) === '1' || config.support_phone_on_whatsapp === true) && (
+                    <WhatsAppContactButton
+                      phone={config.support_phone}
+                      available
+                      prefillText={`Hello ${config.platform_name || 'BizTrade Africa'}, I have an inquiry.`}
+                      label={t('whatsapp.chatOnWhatsApp')}
+                    />
+                  )}
                 </div>
               )}
               {config.platform_location && (
@@ -666,11 +906,11 @@ export function HomePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="home-contact-phone" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('common.phone')}</label>
-                <input
+                <GlobalPhoneInput
                   id="home-contact-phone"
                   value={contactForm.phone}
-                  onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
-                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                  defaultCountryIso={config.support_phone_country || 'RW'}
+                  onChange={(e164) => setContactForm({ ...contactForm, phone: e164 })}
                 />
               </div>
               <div>
@@ -707,6 +947,7 @@ export function HomePage() {
       </RevealBlock>
 
       <PublicFooter />
+      <ProductLightboxModal product={lightboxProduct} onClose={() => setLightboxProduct(null)} />
     </div>
   );
 }
@@ -772,10 +1013,13 @@ export function PublicBusinessesPage() {
 
   const { isSorting } = useSortFeedback(`${sort}|${category}|${district}`);
 
-  const loadDirectory = useCallback(async (signal) => {
+  const loadDirectory = useCallback(async (signal, opts = {}) => {
+    const silent = Boolean(opts?.silent);
     const reqSignal = signal instanceof AbortSignal ? signal : undefined;
-    setLoading(true);
-    setError('');
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const params = {
         q: debouncedSearch.trim() || undefined,
@@ -796,11 +1040,11 @@ export function PublicBusinessesPage() {
       if (bRes.data.categories?.length) setCategories(bRes.data.categories);
       if (bRes.data.districts?.length) setDistricts(bRes.data.districts);
     } catch (err) {
-      if (!err?.isCanceled) {
+      if (!err?.isCanceled && !silent) {
         setError(err.message);
       }
     } finally {
-      if (!reqSignal?.aborted) {
+      if (!reqSignal?.aborted && !silent) {
         setLoading(false);
       }
     }
@@ -811,6 +1055,14 @@ export function PublicBusinessesPage() {
     loadDirectory(controller.signal);
     return () => controller.abort();
   }, [loadDirectory]);
+
+  usePublicCatalogRealtime(
+    () => {
+      invalidateApiCache('/public/businesses');
+      loadDirectory(undefined, { silent: true });
+    },
+    { debounceMs: 450 }
+  );
 
   const handleClearFilters = () => {
     setSearch('');
@@ -829,7 +1081,7 @@ export function PublicBusinessesPage() {
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <PublicHeader />
       <main id="main-content" className="flex-1 max-w-7xl mx-auto px-6 py-10 w-full space-y-8 animate-fade-up">
-        <nav aria-label="Breadcrumb" className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-1.5">
             <Link to="/" onMouseEnter={() => prefetchRoute('/')} className="hover:text-slate-900 dark:hover:text-white">
               {t('nav.home')}
@@ -837,9 +1089,14 @@ export function PublicBusinessesPage() {
             <ChevronRight className="w-3.5 h-3.5" />
             <span className="font-semibold text-slate-900 dark:text-white">{t('nav.businesses')}</span>
           </div>
-          <Link to="/jobs" onMouseEnter={() => prefetchRoute('/jobs')} className="text-sky-700 dark:text-sky-400 font-semibold hover:underline">
-            {t('search.quickJobs')} →
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link to="/products" onMouseEnter={() => prefetchRoute('/products')} className="text-sky-700 dark:text-sky-400 font-semibold hover:underline">
+              {t('productsPublic.browseAllCta')} →
+            </Link>
+            <Link to="/jobs" onMouseEnter={() => prefetchRoute('/jobs')} className="text-sky-700 dark:text-sky-400 font-semibold hover:underline">
+              {t('search.quickJobs')} →
+            </Link>
+          </div>
         </nav>
 
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
@@ -981,6 +1238,28 @@ export function PublicBusinessesPage() {
                         </div>
                       )}
                     </div>
+
+                    {Array.isArray(b.preview_products) && b.preview_products.length > 0 && (
+                      <div className="pt-1">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {b.preview_products.slice(0, 4).map((prod) => (
+                            <Link
+                              key={prod.id}
+                              to={`/businesses/${b.slug}?q=${encodeURIComponent(prod.name)}`}
+                              title={`${prod.name} — ${formatMoney(prod.selling_price, b.currency_code)}`}
+                              className="group/thumb block rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800"
+                            >
+                              <ProductImage
+                                product={prod}
+                                alt={prod.name}
+                                className="aspect-[4/3] w-full"
+                                imgClassName="transition-transform duration-200 group-hover/thumb:scale-105"
+                              />
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
@@ -1083,15 +1362,20 @@ export function PublicBusinessDetailPage() {
 
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '', product_id: '' });
   const [contactMsg, setContactMsg] = useState('');
+  const [lightboxProduct, setLightboxProduct] = useState(null);
+  const [selectedImageMap, setSelectedImageMap] = useState({});
 
   useEffect(() => {
     setCatalogQuery(searchParams.get('q') || '');
   }, [searchParams]);
 
-  const loadDetail = useCallback(async (signal) => {
+  const loadDetail = useCallback(async (signal, opts = {}) => {
+    const silent = Boolean(opts?.silent);
     const reqSignal = signal instanceof AbortSignal ? signal : undefined;
-    setLoading(true);
-    setError('');
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await api.get(`/public/businesses/${slug}`, { signal: reqSignal });
       if (reqSignal?.aborted) return;
@@ -1157,11 +1441,12 @@ export function PublicBusinessDetailPage() {
         ]);
 
         setDynamicSeo({
-          title: `${b.name} — ${b.category} | BizTrade Africa`.slice(0, 60),
-          description: (
+          title: truncateMeta(`${b.name} — ${b.category} | BizTrade Africa`, 60),
+          description: truncateMeta(
             b.description ||
-            `Shop verified products, explore branches, and contact ${b.name} in ${b.district}, ${b.country} on BizTrade Africa.`
-          ).slice(0, 160),
+              `Shop verified products, explore branches, and contact ${b.name} in ${b.district}, ${b.country} on BizTrade Africa.`,
+            160
+          ),
           image: bizImage,
           imageAlt: `${b.name} storefront on BizTrade Africa`,
           structuredData: {
@@ -1174,11 +1459,11 @@ export function PublicBusinessDetailPage() {
         setBranchId((prev) => prev || String(res.data.branches[0].id));
       }
     } catch (err) {
-      if (!err?.isCanceled) {
+      if (!err?.isCanceled && !silent) {
         setError(err.message);
       }
     } finally {
-      if (!reqSignal?.aborted) {
+      if (!reqSignal?.aborted && !silent) {
         setLoading(false);
       }
     }
@@ -1189,6 +1474,14 @@ export function PublicBusinessDetailPage() {
     loadDetail(controller.signal);
     return () => controller.abort();
   }, [loadDetail]);
+
+  usePublicCatalogRealtime(
+    () => {
+      invalidateApiCache(`/public/businesses/${slug}`);
+      loadDetail(undefined, { silent: true });
+    },
+    { businessId: data?.business?.id || null, debounceMs: 400 }
+  );
 
   const filteredProducts = useMemo(() => {
     const items = data?.products || [];
@@ -1245,6 +1538,8 @@ export function PublicBusinessDetailPage() {
       setDeliveryAddress('');
       setOrderNotes('');
       setNotice(res.data.message);
+      invalidateApiCache('/public/');
+      await loadDetail();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -1487,43 +1782,96 @@ export function PublicBusinessDetailPage() {
                 ) : (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {detailProductsBox.visibleItems.map((p) => (
-                        <div key={p.id} className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-3">
-                          <div className="space-y-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">{p.name}</div>
-                              <span className={`text-[11px] font-medium ${p.in_stock ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                                {p.in_stock ? t('public.available') : t('public.outOfStock')}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">{p.category_name || t('public.general')} · {p.unit}</div>
-                            {p.description && <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{p.description}</p>}
-                          </div>
-                          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                            <div className="text-sm font-bold text-[#0B192C] dark:text-sky-300 tabular-nums">
-                              {formatMoney(p.selling_price, data.business.currency_code)}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {cart[p.id] > 0 ? (
-                                <div className="inline-flex items-center border border-slate-200 dark:border-slate-700 rounded-lg text-xs">
-                                  <button type="button" onClick={() => adjustQty(p.id, -1)} className="px-2.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800">-</button>
-                                  <span className="px-2 font-semibold tabular-nums">{cart[p.id]}</span>
-                                  <button type="button" onClick={() => adjustQty(p.id, 1)} className="px-2.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800">+</button>
-                                </div>
-                              ) : (
+                      {detailProductsBox.visibleItems.map((p, idx) => {
+                        const gallery = resolveProductGallery(p);
+                        const activeImg = selectedImageMap[p.id] || gallery[0];
+                        return (
+                          <TiltCard
+                            as="article"
+                            key={p.id}
+                            enterIndex={idx}
+                            maxTilt={5.5}
+                            className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between hover:border-sky-500/40"
+                          >
+                            <div>
+                              <div className="relative">
+                                <ProductImage
+                                  product={p}
+                                  src={activeImg}
+                                  alt={p.name}
+                                  className="aspect-[4/3] w-full border-b border-slate-100 dark:border-slate-800"
+                                  imgClassName="transition-transform duration-300 group-hover:scale-[1.03]"
+                                />
                                 <button
                                   type="button"
-                                  disabled={!p.in_stock}
-                                  onClick={() => adjustQty(p.id, 1)}
-                                  className="px-3 py-1.5 text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40"
+                                  onClick={() => setLightboxProduct({ ...p, business_name: data.business.name, currency_code: data.business.currency_code })}
+                                  aria-label={t('public.zoomProductImage', { name: p.name })}
+                                  className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-slate-950/65 text-white hover:bg-slate-950 transition-colors"
                                 >
-                                  {t('public.addToOrder')}
+                                  <ZoomIn className="w-3.5 h-3.5" />
                                 </button>
+                              </div>
+
+                              {gallery.length > 1 && (
+                                <div className="px-4 pt-2.5 flex items-center gap-1.5 overflow-x-auto">
+                                  {gallery.slice(0, 4).map((url, idx) => (
+                                    <button
+                                      key={url + idx}
+                                      type="button"
+                                      onClick={() => setSelectedImageMap((prev) => ({ ...prev, [p.id]: url }))}
+                                      className={`w-10 h-8 rounded overflow-hidden border shrink-0 ${
+                                        activeImg === url
+                                          ? 'border-sky-600 ring-1 ring-sky-500/40'
+                                          : 'border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100'
+                                      }`}
+                                    >
+                                      <ProductImage product={p} src={url} alt={`${p.name} thumbnail ${idx + 1}`} className="w-full h-full" />
+                                    </button>
+                                  ))}
+                                </div>
                               )}
+
+                              <div className="p-4 space-y-1.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">{p.name}</h3>
+                                  <span className={`text-[11px] font-medium shrink-0 ${p.in_stock ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                                    {p.in_stock ? t('public.available') : t('public.outOfStock')}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {p.category_name || t('public.general')} · {p.unit}
+                                  {p.sku ? ` · ${p.sku}` : ''}
+                                </div>
+                                {p.description && <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{p.description}</p>}
+                              </div>
                             </div>
-                          </div>
-                        </div>
-                      ))}
+
+                            <div className="px-4 pb-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                              <div className="text-sm font-bold text-[#0B192C] dark:text-sky-300 tabular-nums">
+                                {formatMoney(p.selling_price, data.business.currency_code)}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {cart[p.id] > 0 ? (
+                                  <div className="inline-flex items-center border border-slate-200 dark:border-slate-700 rounded-lg text-xs">
+                                    <button type="button" onClick={() => adjustQty(p.id, -1)} className="px-2.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800">-</button>
+                                    <span className="px-2 font-semibold tabular-nums">{cart[p.id]}</span>
+                                    <button type="button" onClick={() => adjustQty(p.id, 1)} className="px-2.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800">+</button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={!p.in_stock}
+                                    onClick={() => adjustQty(p.id, 1)}
+                                    className="px-3 py-1.5 text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40"
+                                  >
+                                    {t('public.addToOrder')}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </TiltCard>
+                        );
+                      })}
                     </div>
                     <ViewMoreFooter
                       totalCount={detailProductsBox.totalCount}
@@ -1551,7 +1899,13 @@ export function PublicBusinessDetailPage() {
                       <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                         {cartItems.map((item) => (
                           <div key={item.id} className="py-2 flex items-center justify-between gap-2">
-                            <div className="truncate">{item.name} × {cart[item.id]}</div>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <ProductImage
+                                product={item}
+                                className="w-8 h-8 rounded-md border border-slate-200 dark:border-slate-700 shrink-0"
+                              />
+                              <div className="truncate">{item.name} × {cart[item.id]}</div>
+                            </div>
                             <div className="font-semibold tabular-nums shrink-0">
                               {formatMoney(Number(item.selling_price) * cart[item.id], data.business.currency_code)}
                             </div>
@@ -1729,6 +2083,391 @@ export function PublicBusinessDetailPage() {
         )}
       </main>
       <PublicFooter />
+      <ProductLightboxModal product={lightboxProduct} onClose={() => setLightboxProduct(null)} />
+    </div>
+  );
+}
+
+export function PublicProductsPage() {
+  const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [businesses, setBusinesses] = useState([]);
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('q') || '');
+  const [category, setCategory] = useState(() => searchParams.get('category') || '');
+  const [businessId, setBusinessId] = useState(() => searchParams.get('business_id') || '');
+  const [inStockOnly, setInStockOnly] = useState(() => searchParams.get('in_stock') !== '0');
+  const [sort, setSort] = useState(() => searchParams.get('sort') || 'newest');
+  const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get('page') || 1)));
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [lightboxProduct, setLightboxProduct] = useState(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (debouncedSearch !== search) {
+        setDebouncedSearch(search);
+        setPage(1);
+      }
+    }, 240);
+    return () => clearTimeout(timer);
+  }, [search, debouncedSearch]);
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (debouncedSearch.trim()) params.set('q', debouncedSearch.trim());
+    if (category) params.set('category', category);
+    if (businessId) params.set('business_id', businessId);
+    if (!inStockOnly) params.set('in_stock', '0');
+    if (sort && sort !== 'newest') params.set('sort', sort);
+    if (page > 1) params.set('page', String(page));
+    setSearchParams(params, { replace: true });
+  }, [debouncedSearch, category, businessId, inStockOnly, sort, page, setSearchParams]);
+
+  const { isSorting } = useSortFeedback(`${sort}|${category}|${businessId}|${inStockOnly}`);
+
+  const loadProducts = useCallback(async (signal, opts = {}) => {
+    const silent = Boolean(opts?.silent);
+    const reqSignal = signal instanceof AbortSignal ? signal : undefined;
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
+    try {
+      const { data } = await api.get('/public/products', {
+        params: {
+          q: debouncedSearch.trim() || undefined,
+          category: category || undefined,
+          business_id: businessId || undefined,
+          in_stock: inStockOnly ? '1' : '0',
+          sort: sort || 'newest',
+          page,
+          limit: 24,
+        },
+        signal: reqSignal,
+      });
+      if (reqSignal?.aborted) return;
+      const items = data.products || [];
+      setProducts(items);
+      setTotalPages(Math.max(1, Number(data.totalPages || 1)));
+      setTotalCount(Number(data.total || items.length));
+      if (Array.isArray(data.categories)) setCategories(data.categories);
+      if (Array.isArray(data.businesses)) setBusinesses(data.businesses);
+
+      const origin = window.location.origin;
+      const productsBreadcrumb = buildBreadcrumbJsonLd([
+        { name: 'Home', path: '/' },
+        { name: 'Products', path: '/products' },
+      ]);
+      setDynamicSeo({
+        title: 'Client Product Marketplace | BizTrade Africa',
+        description:
+          'Browse verified products with full photography, live stock availability, and transparent pricing across African businesses on BizTrade Africa.',
+        canonicalPath: '/products',
+        structuredData: {
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'CollectionPage',
+              name: 'BizTrade Africa Product Marketplace',
+              url: `${origin}/products`,
+              isPartOf: { '@type': 'WebSite', url: origin },
+              mainEntity: {
+                '@type': 'ItemList',
+                numberOfItems: items.length,
+                itemListElement: items.slice(0, 12).map((p, idx) => ({
+                  '@type': 'ListItem',
+                  position: idx + 1,
+                  item: {
+                    '@type': 'Product',
+                    name: p.name,
+                    sku: p.sku || undefined,
+                    image: p.image_url ? (p.image_url.startsWith('http') ? p.image_url : `${origin}${p.image_url}`) : undefined,
+                    offers: {
+                      '@type': 'Offer',
+                      priceCurrency: p.currency_code || 'RWF',
+                      price: String(p.selling_price || 0),
+                      availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+                    },
+                  },
+                })),
+              },
+            },
+            ...(productsBreadcrumb ? [productsBreadcrumb] : []),
+          ],
+        },
+      });
+    } catch (err) {
+      if (!err?.isCanceled && !silent) setError(err.message);
+    } finally {
+      if (!reqSignal?.aborted && !silent) setLoading(false);
+    }
+  }, [debouncedSearch, category, businessId, inStockOnly, sort, page]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadProducts(controller.signal);
+    return () => controller.abort();
+  }, [loadProducts]);
+
+  usePublicCatalogRealtime(
+    () => {
+      invalidateApiCache('/public/products');
+      loadProducts(undefined, { silent: true });
+    },
+    { businessId: businessId || null, debounceMs: 400 }
+  );
+
+  const productsBox = useExpandableList(products, { initialLimit: 9, sortNewest: sort === 'newest' });
+
+  const handleReset = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setCategory('');
+    setBusinessId('');
+    setInStockOnly(true);
+    setSort('newest');
+    setPage(1);
+    setSearchParams({}, { replace: true });
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <PublicHeader />
+      <main id="main-content" className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-10 w-full space-y-8 animate-fade-up">
+        <PageBreadcrumb
+          fallbackTo="/"
+          items={[
+            { label: t('nav.home'), to: '/' },
+            { label: t('nav.products') },
+          ]}
+          rightLink={{ label: t('public.exploreBusinesses'), to: '/businesses' }}
+        />
+
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <h1 className="text-3xl font-bold text-[#0B192C] dark:text-white tracking-tight">
+              {t('productsPublic.pageTitle')}
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {t('productsPublic.pageSubtitle', { count: totalCount })}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            <div className="relative min-w-0 w-full sm:w-60 sm:flex-1 lg:flex-none">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3.5" aria-hidden="true" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('productsPublic.searchPlaceholder')}
+                className="w-full min-h-[44px] pl-9 pr-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <select
+              aria-label={t('public.allCategories')}
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-[44px] px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+            >
+              <option value="">{t('public.allCategories')}</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label={t('productsPublic.allStores')}
+              value={businessId}
+              onChange={(e) => {
+                setBusinessId(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-[44px] px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+            >
+              <option value="">{t('productsPublic.allStores')}</option>
+              {businesses.map((biz) => (
+                <option key={biz.id} value={biz.id}>{biz.name}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label={t('search.sortNewest')}
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-[44px] px-3 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+            >
+              <option value="newest">{t('search.sortNewest')}</option>
+              <option value="price_asc">{t('productsPublic.sortPriceLowHigh')}</option>
+              <option value="price_desc">{t('productsPublic.sortPriceHighLow')}</option>
+              <option value="name">{t('search.sortName')}</option>
+            </select>
+
+            <label className="inline-flex items-center gap-2 min-h-[44px] px-3 py-2 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={inStockOnly}
+                onChange={(e) => {
+                  setInStockOnly(e.target.checked);
+                  setPage(1);
+                }}
+              />
+              <span>{t('productsPublic.inStockOnly')}</span>
+            </label>
+          </div>
+        </div>
+
+        {error && (
+          <div className="p-3 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-lg flex items-center justify-between gap-3">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => loadProducts()}
+              className="px-3 py-1 rounded bg-[#0B192C] dark:bg-sky-600 text-white font-semibold"
+            >
+              {t('common.retry')}
+            </button>
+          </div>
+        )}
+
+        {loading || isSorting ? (
+          <DataSkeleton variant="cards" mode={isSorting ? 'sorting' : 'fetching'} count={6} columns={3} />
+        ) : productsBox.totalCount === 0 ? (
+          <div className="bg-white dark:bg-slate-900 p-12 rounded-xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
+            <Package className="w-8 h-8 text-slate-400 mx-auto" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('productsPublic.emptyTitle')}</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{t('productsPublic.emptyDesc')}</p>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              {t('common.clearFilters')}
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {productsBox.visibleItems.map((p, idx) => (
+                <TiltCard
+                  as="article"
+                  key={p.id}
+                  enterIndex={idx}
+                  maxTilt={5.5}
+                  className="group bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between hover:border-sky-500/40"
+                >
+                  <div>
+                    <div className="relative">
+                      <ProductImage
+                        product={p}
+                        alt={p.name}
+                        className="aspect-[4/3] w-full border-b border-slate-100 dark:border-slate-800"
+                        imgClassName="transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setLightboxProduct(p)}
+                        aria-label={t('public.zoomProductImage', { name: p.name })}
+                        className="absolute top-3 right-3 p-1.5 rounded-lg bg-slate-950/65 text-white hover:bg-slate-950 transition-colors"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="p-5 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <Link
+                          to={`/businesses/${p.business_slug}`}
+                          className="font-semibold text-sky-700 dark:text-sky-400 hover:underline truncate"
+                        >
+                          {p.business_name}
+                        </Link>
+                        <span className={`font-medium shrink-0 ${p.in_stock ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'}`}>
+                          {p.in_stock ? t('public.available') : t('public.outOfStock')}
+                        </span>
+                      </div>
+
+                      <h2 className="text-base font-bold text-[#0B192C] dark:text-white leading-snug">
+                        {p.name}
+                      </h2>
+
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {p.category_name || t('public.general')} · {p.unit}
+                        {p.sku ? ` · ${p.sku}` : ''}
+                      </div>
+
+                      {p.description && (
+                        <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                          {p.description}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div className="text-base font-bold text-[#0B192C] dark:text-sky-300 tabular-nums">
+                      {formatMoney(p.selling_price, p.currency_code)}
+                    </div>
+                    <Link
+                      to={`/businesses/${p.business_slug}?q=${encodeURIComponent(p.name)}`}
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0B192C] dark:bg-sky-600 rounded-lg hover:bg-slate-800 dark:hover:bg-sky-500 whitespace-nowrap"
+                    >
+                      <span>{t('public.orderOnline')}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </TiltCard>
+              ))}
+            </div>
+
+            <ViewMoreFooter
+              totalCount={productsBox.totalCount}
+              visibleCount={productsBox.visibleCount}
+              initialLimit={9}
+              expanded={productsBox.expanded}
+              onToggle={productsBox.toggleExpanded}
+              className="rounded-xl border border-slate-200 dark:border-slate-800"
+            />
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-3 pt-2 text-xs">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 disabled:opacity-50"
+                >
+                  {t('common.previous')}
+                </button>
+                <span className="text-slate-600 dark:text-slate-400 tabular-nums">
+                  {t('common.pageOf', { page, total: totalPages })}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 disabled:opacity-50"
+                >
+                  {t('common.next')}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+      <PublicFooter />
+      <ProductLightboxModal product={lightboxProduct} onClose={() => setLightboxProduct(null)} />
     </div>
   );
 }
@@ -2057,9 +2796,15 @@ export { default as AboutPage } from './AboutPage.jsx';
 
 export function ContactPage() {
   const { t } = useTranslation();
-  const [form, setForm] = useState({ full_name: '', email: '', phone: '+250', business_name: '', message: '' });
+  const { config } = usePlatformConfig();
+  const [form, setForm] = useState({ full_name: '', email: '', phone: '', business_name: '', message: '' });
   const [status, setStatus] = useState({ type: '', text: '' });
   const [submitting, setSubmitting] = useState(false);
+
+  const whatsappEnabled =
+    String(config.support_phone_on_whatsapp) === '1' ||
+    config.support_phone_on_whatsapp === true;
+  const supportEmail = config.support_email || 'allofme140@gmail.com';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -2068,7 +2813,7 @@ export function ContactPage() {
     try {
       const { data } = await api.post('/public/contact', form);
       setStatus({ type: 'success', text: data.message });
-      setForm({ full_name: '', email: '', phone: '+250', business_name: '', message: '' });
+      setForm({ full_name: '', email: '', phone: '', business_name: '', message: '' });
     } catch (err) {
       setStatus({ type: 'error', text: err.message });
     } finally {
@@ -2092,10 +2837,53 @@ export function ContactPage() {
           <h1 className="text-3xl font-bold text-[#0B192C] dark:text-white">{t('public.contactPageTitle')}</h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
             {t('public.contactPageSubtitle')}{' '}
-            <a href="mailto:allofme140@gmail.com" className="font-semibold text-sky-700 dark:text-sky-400 hover:underline">
-              allofme140@gmail.com
+            <a href={`mailto:${supportEmail}`} className="font-semibold text-sky-700 dark:text-sky-400 hover:underline">
+              {supportEmail}
             </a>.
           </p>
+        </div>
+
+        {/* Direct Application Contact Card */}
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+          <div className="space-y-2 text-slate-600 dark:text-slate-300">
+            <div className="flex items-center gap-2">
+              <Mail className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
+              <a href={`mailto:${supportEmail}`} className="font-medium text-slate-900 dark:text-white hover:underline">
+                {supportEmail}
+              </a>
+            </div>
+            {config.support_phone && (
+              <div className="flex items-center gap-2">
+                <Phone className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
+                <a
+                  href={`tel:${String(config.support_phone).replace(/\s+/g, '')}`}
+                  className="font-medium text-slate-900 dark:text-white tabular-nums hover:underline"
+                >
+                  {formatPhoneDisplay(config.support_phone)}
+                </a>
+              </div>
+            )}
+            {config.platform_location && (
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
+                <span>{config.platform_location}</span>
+              </div>
+            )}
+          </div>
+          {config.support_phone && whatsappEnabled && (
+            <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
+              <WhatsAppContactButton
+                phone={config.support_phone}
+                available
+                prefillText={`Hello ${config.platform_name || 'BizTrade Africa'}, I need support.`}
+                label={t('whatsapp.chatWithSupport')}
+                className="!px-4 !py-2.5 !text-xs"
+              />
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t('whatsapp.appContactDesc')}
+              </span>
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4">
@@ -2130,11 +2918,11 @@ export function ContactPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="contact-phone" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('common.phone')}</label>
-              <input
+              <GlobalPhoneInput
                 id="contact-phone"
                 value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                defaultCountryIso={config.support_phone_country || 'RW'}
+                onChange={(e164) => setForm({ ...form, phone: e164 })}
               />
             </div>
             <div>

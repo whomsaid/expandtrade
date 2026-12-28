@@ -872,7 +872,7 @@ export default function JobApplicationFormPage() {
                             className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg"
                           />
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <div>
                             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('jobApply.startYear')}</label>
                             <input
@@ -902,7 +902,7 @@ export default function JobApplicationFormPage() {
                             />
                           </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <div>
                             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('jobApply.country')}</label>
                             <input

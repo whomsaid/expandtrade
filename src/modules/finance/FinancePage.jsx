@@ -8,6 +8,7 @@ import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
 import { formatDate, formatMoney, getPaymentMethodLabel, PAYMENT_METHOD_LABELS } from '../../utils/format.js';
 import { useExpandableList } from '../../utils/listOrder.js';
+import { useRealtimeEvents } from '../../hooks/useRealtimeEvents.js';
 
 export default function FinancePage() {
   const { t } = useTranslation();
@@ -31,14 +32,15 @@ export default function FinancePage() {
 
   const currency = workspace?.business?.currency_code || 'RWF';
 
-  const loadFinance = useCallback(async (signal) => {
+  const loadFinance = useCallback(async (signal, opts = {}) => {
+    const silent = Boolean(opts?.silent);
     if (!activeBusinessId) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
-      const reqConfig = signal ? { signal } : undefined;
+      const reqConfig = signal instanceof AbortSignal ? { signal } : undefined;
       const [sumRes, expRes, incRes] = await Promise.all([
         api.get('/finance/summary', reqConfig),
         api.get('/finance/expenses', reqConfig),
@@ -50,9 +52,9 @@ export default function FinancePage() {
       setIncome(incRes.data.income || []);
       setError('');
     } catch (err) {
-      if (!err?.isCanceled) setError(err.message);
+      if (!err?.isCanceled && !silent) setError(err.message);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [activeBusinessId]);
 
@@ -64,6 +66,12 @@ export default function FinancePage() {
     loadFinance(controller.signal);
     return () => controller.abort();
   }, [loadFinance]);
+
+  useRealtimeEvents(
+    ['sale:created', 'sale:updated', 'sale:refunded', 'expense:updated', 'finance:updated', 'payroll:updated'],
+    () => loadFinance(undefined, { silent: true }),
+    { enabled: Boolean(activeBusinessId), debounceMs: 300 }
+  );
 
   useEffect(() => {
     return () => {
@@ -367,7 +375,7 @@ export default function FinancePage() {
                   <option key={c.name} value={c.name}>{c.name}</option>
                 ))}
               </select>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input required type="number" min="1" placeholder={t('finance.amountPlaceholder', { currency })} value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums placeholder:text-slate-400 dark:placeholder:text-slate-500" />
                 <select value={expForm.payment_method} onChange={(e) => setExpForm({ ...expForm, payment_method: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                   {Object.keys(PAYMENT_METHOD_LABELS).map((k) => <option key={k} value={k}>{getPaymentMethodLabel(k)}</option>)}
@@ -414,7 +422,7 @@ export default function FinancePage() {
 
       {showIncomeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-scale-in">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto animate-scale-in">
             <h2 className="text-base font-bold text-[#0B192C] dark:text-slate-100">{t('finance.incomeModalTitle')}</h2>
             {modalError && (
               <div className="p-2.5 text-xs text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-lg">
@@ -424,7 +432,7 @@ export default function FinancePage() {
             <form onSubmit={handleAddIncome} className="space-y-3 text-xs">
               <input required placeholder={t('finance.incomeCategoryPlaceholder')} value={incForm.category} onChange={(e) => setIncForm({ ...incForm, category: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
               <input required placeholder={t('finance.incomeSourcePlaceholder')} value={incForm.source} onChange={(e) => setIncForm({ ...incForm, source: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input required type="number" min="1" placeholder={t('finance.amountPlaceholder', { currency })} value={incForm.amount} onChange={(e) => setIncForm({ ...incForm, amount: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums placeholder:text-slate-400 dark:placeholder:text-slate-500" />
                 <select value={incForm.payment_method} onChange={(e) => setIncForm({ ...incForm, payment_method: e.target.value })} className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100">
                   {Object.keys(PAYMENT_METHOD_LABELS).map((k) => <option key={k} value={k}>{getPaymentMethodLabel(k)}</option>)}

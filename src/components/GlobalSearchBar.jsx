@@ -9,12 +9,14 @@ import {
   Boxes,
   Briefcase,
   Building2,
+  CheckSquare,
   ClipboardList,
   Compass,
   CreditCard,
   FileSpreadsheet,
   GitBranch,
   LayoutDashboard,
+  MessageSquare,
   Package,
   Receipt,
   Search,
@@ -61,6 +63,8 @@ const ICON_MAP = {
   'git-branch': GitBranch,
   video: Video,
   clipboard: ClipboardList,
+  'check-square': CheckSquare,
+  'message-square': MessageSquare,
   'file-spreadsheet': FileSpreadsheet,
   bot: Bot,
   settings: Settings,
@@ -357,8 +361,6 @@ export default function GlobalSearchBar({ className = '', align = 'right', inver
     }
   };
 
-  const alignClass = align === 'left' ? 'left-0' : 'right-0';
-
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div
@@ -408,7 +410,11 @@ export default function GlobalSearchBar({ className = '', align = 'right', inver
 
       {open && (
         <div
-          className={`animate-slide-down absolute ${alignClass} mt-2 w-[min(34rem,calc(100vw-1.5rem))] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden z-50`}
+          className={`animate-slide-down ${
+            align === 'left'
+              ? 'absolute left-0 right-0 w-full sm:right-auto sm:w-[min(34rem,calc(100vw-2rem))] mt-2'
+              : 'fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[min(34rem,calc(100vw-2rem))]'
+          } bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden z-50`}
           role="listbox"
           aria-label={t('search.modalTitle')}
         >
@@ -417,7 +423,7 @@ export default function GlobalSearchBar({ className = '', align = 'right', inver
             {loading && <span className="tabular-nums">{t('common.loadingData')}</span>}
           </div>
 
-          <div className="max-h-[58vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="max-h-[min(58dvh,28rem)] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {flatItems.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
                 <p>{t('search.noMatches')}</p>

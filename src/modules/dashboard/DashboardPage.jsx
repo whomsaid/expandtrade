@@ -30,6 +30,7 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 import UserAvatar from '../../components/UserAvatar.jsx';
 import ViewMoreFooter from '../../components/ViewMoreFooter.jsx';
 import DataSkeleton from '../../components/DataSkeleton.jsx';
+import BranchOverview from '../../components/BranchOverview.jsx';
 import { formatDateTime, formatMoney } from '../../utils/format.js';
 import { useExpandableList, useSortFeedback } from '../../utils/listOrder.js';
 
@@ -129,6 +130,7 @@ const DASHBOARD_SOCKET_EVENTS = [
   'finance:updated',
   'inventory:updated',
   'payroll:updated',
+  'shift:updated',
 ];
 
 export default function DashboardPage() {
@@ -379,6 +381,7 @@ export default function DashboardPage() {
 
   const quickWidgetControls = [
     ['sales_kpis', t('dashboard.widgetSales')],
+    ['branch_overview', t('dashboard.widgetBranchOverview')],
     ...(canViewFinance ? [['finance_summary', t('dashboard.widgetFinance')]] : []),
     ...(kpis.payroll ? [['payroll_summary', t('dashboard.widgetPayroll')]] : []),
     ['monthly_trends', t('dashboard.widgetMonthlyTrends')],
@@ -566,6 +569,17 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* Real-Time Branch Overview Cards */}
+          {widgets.branch_overview !== false && (
+            <BranchOverview
+              branchOverview={data?.branch_overview}
+              currency={currency}
+              loading={loading && !data}
+              compact={isCompact}
+              onRefresh={() => loadDashboard({ silent: hasDataRef.current, bypassCache: true })}
+            />
           )}
 
           {/* Monthly Revenue & Sales Trends (Recharts Multi-Series Analytics) */}

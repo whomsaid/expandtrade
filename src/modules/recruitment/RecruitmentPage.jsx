@@ -734,7 +734,7 @@ export default function RecruitmentPage() {
       {/* APPLICATION DETAIL MODAL */}
       {(loadingDetail || selectedDetail) && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 dark:bg-black/75 p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-fade-up">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-5xl w-full max-h-[92dvh] flex flex-col overflow-hidden animate-fade-up">
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
               {selectedDetail ? (
                 <div className="flex items-center gap-3 min-w-0">
@@ -780,7 +780,7 @@ export default function RecruitmentPage() {
                     {/* Personal Summary */}
                     <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
                       <h3 className="font-bold text-slate-900 dark:text-white">{t('recruitment.personalAvailTitle')}</h3>
-                      <div className="grid grid-cols-2 gap-2 text-slate-600 dark:text-slate-300">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600 dark:text-slate-300">
                         <div>{t('recruitment.locLabel')} <strong>{selectedDetail.application.district || selectedDetail.application.country || 'N/A'}</strong></div>
                         <div>{t('recruitment.natLabel')} <strong>{selectedDetail.application.nationality || 'N/A'}</strong></div>
                         <div>{t('recruitment.availLabel')} <strong>{selectedDetail.application.availability || 'N/A'}</strong></div>
@@ -1014,7 +1014,7 @@ export default function RecruitmentPage() {
                       {canManage && selectedDetail.application.status !== 'withdrawn' && (
                         <form onSubmit={handleScheduleInterview} className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
                           <div className="font-semibold text-slate-800 dark:text-slate-200">{t('recruitment.scheduleNewTitle')}</div>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <input
                               required
                               type="date"
@@ -1135,7 +1135,7 @@ export default function RecruitmentPage() {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 dark:bg-black/75 p-4">
           <form
             onSubmit={handleSaveVacancy}
-            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-up text-xs"
+            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-3xl w-full max-h-[90dvh] flex flex-col overflow-hidden animate-fade-up text-xs"
           >
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h2 className="text-base font-bold text-[#0B192C] dark:text-white">
@@ -1326,7 +1326,7 @@ export default function RecruitmentPage() {
                     value={newQuestionLabel}
                     onChange={(e) => setNewQuestionLabel(e.target.value)}
                     placeholder={t('recruitment.questionPlaceholder')}
-                    className="flex-1 min-w-[200px] px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
+                    className="min-w-0 w-full sm:w-auto sm:flex-1 sm:min-w-[200px] px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
                   />
                   <label className="inline-flex items-center gap-1">
                     <input

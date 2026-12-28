@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { body } from 'express-validator';
-import { execute, query, queryOne, transaction } from '../config/db.js';
+import { execute, query, queryOne, roundMoney, transaction } from '../config/db.js';
 import { authenticate, requirePlatformAdmin, requireProfileImage } from '../middleware/auth.js';
 import {
   invalidateBusinessTenantCache,
@@ -179,10 +179,12 @@ router.post(
 // Current workspace context (profile, settings, branches, permissions)
 router.get('/businesses/current', authenticate, requireBusiness, async (req, res, next) => {
   try {
-    const settings = await queryOne('SELECT * FROM business_settings WHERE business_id = ?', [req.businessId]);
-    const branches = req.membership.all_branches_access
-      ? await query('SELECT * FROM branches WHERE business_id = ? ORDER BY is_main DESC, id DESC', [req.businessId])
-      : await query('SELECT * FROM branches WHERE id = ? AND business_id = ?', [req.branchId, req.businessId]);
+    const [settings, branches] = await Promise.all([
+      queryOne('SELECT * FROM business_settings WHERE business_id = ?', [req.businessId]),
+      req.membership.all_branches_access
+        ? query('SELECT * FROM branches WHERE business_id = ? ORDER BY is_main DESC, id DESC', [req.businessId])
+        : query('SELECT * FROM branches WHERE id = ? AND business_id = ?', [req.branchId, req.businessId]),
+    ]);
 
     res.json({
       business: req.business,
@@ -600,6 +602,228 @@ router.get('/branches', authenticate, requireBusiness, async (req, res, next) =>
       [req.businessId]
     );
     res.json({ branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function normalizeIsoDate(raw) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!ISO_DATE_RE.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return null;
+  return s;
+}
+
+function addUtcDays(isoDate, days) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export async function getBranchOverviewMetrics(
+  businessId,
+  { filterBranchId = null, viewerBranchId = null, allBranchesAccess = true, dateFrom = null, dateTo = null } = {}
+) {
+  const effectiveBranchId = !allBranchesAccess && viewerBranchId
+    ? Number(viewerBranchId)
+    : filterBranchId
+      ? Number(filterBranchId)
+      : null;
+
+  const branchSqlFilter = effectiveBranchId ? ' AND b.id = ?' : '';
+  const branchParams = effectiveBranchId ? [businessId, effectiveBranchId] : [businessId];
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const validFrom = normalizeIsoDate(dateFrom);
+  const validTo = normalizeIsoDate(dateTo);
+  let rangeFrom = validFrom || validTo || todayIso;
+  let rangeTo = validTo || validFrom || todayIso;
+  if (rangeFrom > rangeTo) {
+    const tmp = rangeFrom;
+    rangeFrom = rangeTo;
+    rangeTo = tmp;
+  }
+  const rangeStartSql = `${rangeFrom} 00:00:00`;
+  const rangeEndExclusiveSql = `${addUtcDays(rangeTo, 1)} 00:00:00`;
+
+  const [branches, dailySalesRows, stockRows, staffRows, openShifts, shiftSalesRows] = await Promise.all([
+    query(
+      `SELECT b.id, b.name, b.code, b.province, b.district, b.address, b.phone,
+              b.is_main, b.is_active, b.manager_user_id, u.full_name AS manager_name
+       FROM branches b
+       LEFT JOIN users u ON u.id = b.manager_user_id
+       WHERE b.business_id = ?${branchSqlFilter}
+       ORDER BY b.is_main DESC, b.id ASC`,
+      branchParams
+    ),
+    query(
+      `SELECT branch_id,
+              COALESCE(SUM(total_amount), 0) AS daily_sales,
+              COUNT(*) AS daily_sales_count,
+              MAX(created_at) AS last_sale_at
+       FROM sales
+       WHERE business_id = ? AND sale_status NOT IN ('cancelled', 'refunded') AND created_at >= ? AND created_at < ?
+       GROUP BY branch_id`,
+      [businessId, rangeStartSql, rangeEndExclusiveSql]
+    ),
+    query(
+      `SELECT b.id AS branch_id,
+              COUNT(p.id) AS total_products,
+              SUM(CASE WHEN COALESCE(i.quantity, 0) > 0 AND COALESCE(i.quantity, 0) <= p.min_stock THEN 1 ELSE 0 END) AS low_stock_warning,
+              SUM(CASE WHEN COALESCE(i.quantity, 0) <= 0 THEN 1 ELSE 0 END) AS out_of_stock_count
+       FROM branches b
+       LEFT JOIN products p ON p.business_id = b.business_id AND p.status = 'active'
+       LEFT JOIN inventory i ON i.business_id = b.business_id AND i.branch_id = b.id AND i.product_id = p.id
+       WHERE b.business_id = ?
+       GROUP BY b.id`,
+      [businessId]
+    ),
+    query(
+      `SELECT assigned_branch_id AS branch_id, COUNT(*) AS staff_count
+       FROM business_members
+       WHERE business_id = ? AND status = 'active' AND assigned_branch_id IS NOT NULL
+       GROUP BY assigned_branch_id`,
+      [businessId]
+    ),
+    query(
+      `SELECT cs.id, cs.branch_id, cs.user_id, cs.opening_cash, cs.opened_at, cs.notes,
+              u.full_name AS cashier_name, u.avatar_url AS cashier_avatar
+       FROM cashier_shifts cs
+       JOIN users u ON u.id = cs.user_id
+       WHERE cs.business_id = ? AND cs.status = 'open'
+       ORDER BY cs.id DESC`,
+      [businessId]
+    ).catch(() => []),
+    query(
+      `SELECT branch_id, cashier_user_id, COUNT(*) AS tx_count, COALESCE(SUM(total_amount), 0) AS tx_total
+       FROM sales
+       WHERE business_id = ? AND sale_status NOT IN ('cancelled', 'refunded') AND created_at >= ? AND created_at < ?
+       GROUP BY branch_id, cashier_user_id`,
+      [businessId, rangeStartSql, rangeEndExclusiveSql]
+    ),
+  ]);
+
+  const salesMap = new Map(dailySalesRows.map((r) => [Number(r.branch_id), r]));
+  const stockMap = new Map(stockRows.map((r) => [Number(r.branch_id), r]));
+  const staffMap = new Map(staffRows.map((r) => [Number(r.branch_id), Number(r.staff_count || 0)]));
+  const shiftSalesMap = new Map(
+    shiftSalesRows.map((r) => [`${r.branch_id}:${r.cashier_user_id}`, { count: Number(r.tx_count || 0), total: roundMoney(r.tx_total || 0) }])
+  );
+  const shiftsByBranch = new Map();
+  for (const s of openShifts || []) {
+    const bid = Number(s.branch_id);
+    if (!shiftsByBranch.has(bid)) shiftsByBranch.set(bid, []);
+    const sStats = shiftSalesMap.get(`${bid}:${s.user_id}`) || { count: 0, total: 0 };
+    shiftsByBranch.get(bid).push({
+      shift_id: s.id,
+      user_id: s.user_id,
+      name: s.cashier_name,
+      cashier_name: s.cashier_name,
+      avatar_url: s.cashier_avatar || null,
+      opening_cash: roundMoney(s.opening_cash || 0),
+      opened_at: s.opened_at,
+      shift_sales_count: sStats.count,
+      shift_sales_total: sStats.total,
+    });
+  }
+
+  let totalDailySales = 0;
+  let totalDailySalesCount = 0;
+  let totalLowStock = 0;
+  let totalOutOfStock = 0;
+  let activeCashiersCount = 0;
+  let branchesWithActiveShift = 0;
+  let activeBranches = 0;
+
+  const branchCards = branches.map((b) => {
+    const bid = Number(b.id);
+    const s = salesMap.get(bid);
+    const st = stockMap.get(bid);
+    const shifts = shiftsByBranch.get(bid) || [];
+    const dailySales = roundMoney(s?.daily_sales || 0);
+    const dailySalesCount = Number(s?.daily_sales_count || 0);
+    const lowStockWarning = Number(st?.low_stock_warning || 0);
+    const outOfStockCount = Number(st?.out_of_stock_count || 0);
+    const lowStockCount = lowStockWarning + outOfStockCount;
+    const totalProducts = Number(st?.total_products || 0);
+    const staffCount = staffMap.get(bid) || 0;
+    const isActive = Boolean(b.is_active);
+    const shiftStatus = shifts.length > 0 ? 'active' : 'idle';
+
+    if (isActive) activeBranches += 1;
+    totalDailySales = roundMoney(totalDailySales + dailySales);
+    totalDailySalesCount += dailySalesCount;
+    totalLowStock += lowStockCount;
+    totalOutOfStock += outOfStockCount;
+    activeCashiersCount += shifts.length;
+    if (shifts.length > 0) branchesWithActiveShift += 1;
+
+    return {
+      id: bid,
+      name: b.name,
+      code: b.code,
+      province: b.province,
+      district: b.district,
+      address: b.address,
+      phone: b.phone,
+      is_main: Boolean(b.is_main),
+      is_active: isActive,
+      manager_name: b.manager_name || null,
+      staff_count: staffCount,
+      daily_sales: dailySales,
+      daily_sales_count: dailySalesCount,
+      last_sale_at: s?.last_sale_at || null,
+      total_products: totalProducts,
+      low_stock_count: lowStockCount,
+      low_stock_warning_count: lowStockWarning,
+      out_of_stock_count: outOfStockCount,
+      active_cashier_count: shifts.length,
+      shift_status: shiftStatus,
+      active_shift_cashiers: shifts,
+    };
+  });
+
+  return {
+    branches: branchCards,
+    date_range: {
+      from: rangeFrom,
+      to: rangeTo,
+      is_today: rangeFrom === todayIso && rangeTo === todayIso,
+    },
+    summary: {
+      total_branches: branchCards.length,
+      active_branches: activeBranches,
+      total_daily_sales: totalDailySales,
+      total_daily_sales_count: totalDailySalesCount,
+      total_low_stock: totalLowStock,
+      total_out_of_stock: totalOutOfStock,
+      active_cashiers_count: activeCashiersCount,
+      branches_with_active_shift: branchesWithActiveShift,
+    },
+  };
+}
+
+router.get('/branches/overview', authenticate, requireBusiness, async (req, res, next) => {
+  try {
+    const filterBranchId = req.query.branch_id ? Number(req.query.branch_id) : null;
+    const rawDateFrom = typeof req.query.date_from === 'string' ? req.query.date_from.trim() : null;
+    const rawDateTo = typeof req.query.date_to === 'string' ? req.query.date_to.trim() : null;
+    if (rawDateFrom && !normalizeIsoDate(rawDateFrom)) {
+      return res.status(400).json({ error: 'Invalid date_from parameter. Use YYYY-MM-DD format.' });
+    }
+    if (rawDateTo && !normalizeIsoDate(rawDateTo)) {
+      return res.status(400).json({ error: 'Invalid date_to parameter. Use YYYY-MM-DD format.' });
+    }
+    const overview = await getBranchOverviewMetrics(req.businessId, {
+      filterBranchId,
+      viewerBranchId: req.branchId,
+      allBranchesAccess: Boolean(req.membership?.all_branches_access),
+      dateFrom: rawDateFrom,
+      dateTo: rawDateTo,
+    });
+    res.json(overview);
   } catch (err) {
     next(err);
   }

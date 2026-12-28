@@ -73,7 +73,17 @@
     "loadingSection": "Gufungura igice...",
     "errorBoundaryTitle": "Ikibazo cy’igihe gito mu kugaragaza urupapuro",
     "errorBoundaryDesc": "Habaye ikibazo cy’igihe gito mu gufungura iki gice.",
-    "reloadPage": "Ongera ufungure urupapuro"
+    "reloadPage": "Ongera ufungure urupapuro",
+    "goHome": "Subira Ahabanza",
+    "copyRef": "Koporora Ref",
+    "copiedRef": "Byakoporowe",
+    "scrollToTop": "Subira hejuru"
+  },
+  "network": {
+    "offlineMessage": "Murandasi isa n’iyacitse. Impinduka zishobora kutabikwa kugeza igarutse.",
+    "retryBtn": "Ongera ugerageze",
+    "checking": "Biri kugenzurwa...",
+    "backOnline": "Murandasi yagarutse. Wongeye kwihuza."
   },
   "theme": {
     "ariaLabel": "Imigaragarire y’urubuga",
@@ -132,7 +142,8 @@
     "recruitment": "HR & Akazi",
     "branches": "Amashami",
     "ads": "Amatangazo ya Video",
-    "tasks": "Imirimo n’Ubutumwa",
+    "tasks": "Imirimo",
+    "messages": "Ubutumwa n’Ikiganiro",
     "whatsapp": "WhatsApp",
     "reports": "Raporo",
     "ai": "Ubufasha bwa AI",
@@ -613,10 +624,22 @@
       "Ibigo Bito n’Ibiciriritse (SMEs)"
     ],
     "proofStats": [
-      { "value": "17+", "label": "Ibice bya ERP na POS bihuriweho" },
-      { "value": "4", "label": "Imiryango ihuje imirimo yose" },
-      { "value": "3", "label": "Indimi zikoreshwa (EN / FR / RW)" },
-      { "value": "100%", "label": "Umutekano w’ibigo bitandukanye" }
+      {
+        "value": "17+",
+        "label": "Ibice bya ERP na POS bihuriweho"
+      },
+      {
+        "value": "4",
+        "label": "Imiryango ihuje imirimo yose"
+      },
+      {
+        "value": "3",
+        "label": "Indimi zikoreshwa (EN / FR / RW)"
+      },
+      {
+        "value": "100%",
+        "label": "Umutekano w’ibigo bitandukanye"
+      }
     ],
     "exploreDirectory": "Shakisha Ibigo",
     "croEyebrow": "Witeguye Kwagura Ubucuruzi?",
@@ -812,10 +835,22 @@
       "ctaSecondary": "Sura Ibigo Byanditswe",
       "ctaContact": "Saba Kwandikisha Ikigo",
       "highlights": [
-        { "value": "Ibice 17+", "label": "POS, ububiko, imari, imishahara, amatangazo & AI" },
-        { "value": "Imbuga 4 Zihujwe", "label": "Ikigo, Abakozi, Abakiriya & PSACC" },
-        { "value": "Indimi 3", "label": "English, Français & Kinyarwanda" },
-        { "value": "Umutekano wa Buri Kigo", "label": "Amakuru yihariye kuri buri kigo cyemejwe" }
+        {
+          "value": "Ibice 17+",
+          "label": "POS, ububiko, imari, imishahara, amatangazo & AI"
+        },
+        {
+          "value": "Imbuga 4 Zihujwe",
+          "label": "Ikigo, Abakozi, Abakiriya & PSACC"
+        },
+        {
+          "value": "Indimi 3",
+          "label": "English, Français & Kinyarwanda"
+        },
+        {
+          "value": "Umutekano wa Buri Kigo",
+          "label": "Amakuru yihariye kuri buri kigo cyemejwe"
+        }
       ],
       "purposeEyebrow": "Intego & Icyerekezo",
       "purposeTitle": "Impamvu BizTrade Africa Yubatswe",
@@ -857,8 +892,14 @@
           "title": "POS, Amaduka yo kuri Interineti & Kwamamaza mu MaVidewo",
           "desc": "Kora igurisha ryihuse ukoresheje barcode cyangwa SKU, ugabanya ibiciro byemejwe no kwishyura mu bice (Cash, Ikarita, MTN MoMo, Airtel Money). Tangaza ibicuruzwa kuri interineti, wakire komande, ukurikirane itangwa ryazo unashyireho videwo zamamaza.",
           "links": [
-            { "label": "Reba Ibigo Byanditswe", "to": "/businesses" },
-            { "label": "Kurikirana Komande", "to": "/track-order" }
+            {
+              "label": "Reba Ibigo Byanditswe",
+              "to": "/businesses"
+            },
+            {
+              "label": "Kurikirana Komande",
+              "to": "/track-order"
+            }
           ]
         },
         {
@@ -866,7 +907,10 @@
           "title": "Ububiko bw’Amashami Menshi & Ibyinjira",
           "desc": "Cunga icyicaro gikuru n’amashami mu rwego rumwe ufite ububiko bwihariye kuri buri shami, impuruza z’ibigiye gushira, raporo idahinduka y’uko ububiko bwahindutse, iyimurwa ry’ibicuruzwa, abagemura ibicuruzwa na komande z’ibyaguzwe.",
           "links": [
-            { "label": "Reba Ibice by’Imikorere", "to": "/features" }
+            {
+              "label": "Reba Ibice by’Imikorere",
+              "to": "/features"
+            }
           ]
         },
         {
@@ -874,7 +918,10 @@
           "title": "Imari, Imishahara & Raporo z’Ubucuruzi",
           "desc": "Kurikirana amafaranga yinjira, ikiguzi cy’ibicuruzwa, inyungu rusange, amafaranga asohoka yemejwe, amadeni y’abakiriya n’ay’abagemura. Tunganya imishahara y’abakozi n’inyandiko zabo, gereranya amashami kandi usohore raporo za P&L muri CSV.",
           "links": [
-            { "label": "Gereranya Ibiciro mu RWF", "to": "/pricing" }
+            {
+              "label": "Gereranya Ibiciro mu RWF",
+              "to": "/pricing"
+            }
           ]
         },
         {
@@ -882,7 +929,10 @@
           "title": "Abakozi, Gutanga Akazi, Umujyanama wa AI & Umutekano",
           "desc": "Tanga uburenganzira bushingiye ku nshingano (RBAC), tangaza imyanya y’akazi ku rubuga rw’Akazi, suzuma abasabye, huza imirimo n’ubutumwa bw’abakozi, ubone amakuru ako kanya kandi ubaze Umujyanama wa AI ushingiye ku makuru yawe.",
           "links": [
-            { "label": "Reba Imyanya y’Akazi", "to": "/jobs" }
+            {
+              "label": "Reba Imyanya y’Akazi",
+              "to": "/jobs"
+            }
           ]
         }
       ],
@@ -1290,7 +1340,10 @@
           "Impinduka zose z’ingenzi zizajya zitangazwa hano hamwe n’itariki nshya."
         ]
       }
-    ]
+    ],
+    "orderOnline": "Tumiza Kuri Interineti",
+    "viewInStore": "Reba mu Iduka",
+    "zoomProductImage": "Reba neza ifoto ya {{name}}"
   },
   "jobs": {
     "eyebrow": "Amahirwe y’Akazi kuri BizTrade Africa",
@@ -1514,7 +1567,8 @@
     "transactionsLabel": "igurisha",
     "autoSyncOn": "Ivugurura Ryikora: Rifunguye",
     "autoSyncOff": "Ivugurura Ryikora: Rifunze",
-    "lastSyncedAt": "Yavuguruwe {{time}}"
+    "lastSyncedAt": "Yavuguruwe {{time}}",
+    "widgetBranchOverview": "Incamake y'Amashami"
   },
   "notifications": {
     "title": "Impuruza",
@@ -1649,7 +1703,29 @@
     "rowValid": "Byemewe",
     "importingRows": "Biri kwinjizwa...",
     "commitImportBtn": "Injira Ibicuruzwa Byemewe",
-    "importNoValidRows": "Nta murongo wemewe wabonetse muri iyi dosiye."
+    "importNoValidRows": "Nta murongo wemewe wabonetse muri iyi dosiye.",
+    "tabAllActive": "Byose Bikora",
+    "tabInStock": "Bihari",
+    "tabLowStock": "Bike Cyane",
+    "tabSoldOut": "Byashize",
+    "tabArchived": "Byabitswe",
+    "restockBtn": "Ongera Ububiko",
+    "restockModalTitle": "Ongera Ububiko bw’Igicuruzwa",
+    "restockQty": "Umubare wo Kongeraho",
+    "restockReason": "Impamvu / Nimero y’Inyemezabuguzi",
+    "restockReasonPlaceholder": "urugero: Ibyatanzwe n’ugemura #INV-204",
+    "restockSuccess": "{{name}} bongeweho (+{{qty}}). Ubu kiraboneka kuri POS no ku rubuga.",
+    "restoreBtn": "Garura",
+    "restoreSuccess": "Igicuruzwa cyagaruwe ku rutonde rukora.",
+    "viewTable": "Imbonerahamwe",
+    "viewCards": "Amakarita",
+    "statusSoldOut": "Byashize",
+    "soldOutSummaryHint": "Byahishwe kuri POS no ku rubuga",
+    "inStockSummaryHint": "Bihari ku isoko",
+    "lowStockSummaryHint": "Bikeneye kongerwa vuba",
+    "archivedSummaryHint": "Byakuwe ku rutonde",
+    "currentStockLabel": "Ububiko bw’Ishami Buriho",
+    "applyRestock": "Emeza Kongera Ububiko"
   },
   "inventory": {
     "title": "Ububiko & Ihererekanya ry’Ibicuruzwa",
@@ -1721,11 +1797,30 @@
     "refPlaceholder": "Ref / MoMo ID",
     "receivableNotice": "Asigaye {{amount}} azandikwa nk’umwenda w’umukiriya.",
     "processingSale": "Gutegura Igurisha...",
-    "completeSale": "Rangiza Igurisha · {{amount}}"
+    "completeSale": "Rangiza Igurisha · {{amount}}",
+    "shiftActive": "Igihe cy'Akazi Kirafunguye",
+    "shiftIdle": "Nta Gihe cy'Akazi Gifunguye",
+    "shiftFloatLabel": "Intangiriro {{amount}}",
+    "shiftSalesSummary": "Ibyaguzwe {{count}} · {{total}}",
+    "otherActiveShifts": "Hari abandi {{count}} bari gukora kuri iri shami",
+    "openShiftBtn": "Fungura Igihe cy'Akazi",
+    "closeShiftBtn": "Funga Igihe cy'Akazi",
+    "openingFloatLabel": "Amafaranga yo Gutangira ({{currency}})",
+    "closingFloatLabel": "Amafaranga Abazwe mu Gufunga ({{currency}})",
+    "shiftNotesLabel": "Icyitonderwa (si itegeko)",
+    "shiftNotesPlaceholder": "Inyandiko yo guhererekanya isanduku...",
+    "confirmOpenShift": "Tangira Akazi",
+    "confirmCloseShift": "Funga Akazi",
+    "cartRestored": "Igitebo cyari gisigaye cyagaruwe kivuye mu gihe giheruka.",
+    "showSoldOut": "Byashize Biragaragara",
+    "inStockOnlyLabel": "Bihari Gusa ({{count}} byahishwe)",
+    "soldOutNotice": "Ibicuruzwa {{count}} byashize mu bubiko ubu.",
+    "manageRestockLink": "Ongera Ibyashize"
   },
   "sales": {
     "title": "Igurisha & Imyenda y’Abakiriya",
     "subtitle": "Kukurikirana ibikorwa bya POS, kwishyura mu byiciro, inyemezabuguzi n’isubizwa ryemewe.",
+    "exportCsv": "Sohora CSV",
     "paymentRecorded": "Ubwishyu bwanditswe ku igurisha.",
     "refundProcessed": "Isubizwa ryakozwe kandi ibicuruzwa bisubizwa mu bubiko.",
     "searchPlaceholder": "Shakisha nimero ya ref cyangwa umukiriya...",
@@ -1943,8 +2038,8 @@
     "sendInvite": "Ohereza Ubutumire"
   },
   "tasks": {
-    "title": "Imirimo & Itumanaho ry’Ikipe",
-    "subtitle": "Shinga imirimo y’amashami, tangaza amakuru y’akazi, kandi uganire na bagenzi bawe bemejwe.",
+    "title": "Imirimo n’Amatangazo",
+    "subtitle": "Tanga imirimo y’amashami, uyungurure ku matariki, kandi utangaze amakuru y’ikipe.",
     "postAnnouncement": "Tangaza Itangazo",
     "assignTask": "Shinga Umurimo",
     "teamTasks": "Imirimo y’Ikipe ({{count}})",
@@ -1974,7 +2069,26 @@
     "readState": "Byasomwe",
     "sentState": "Byoherejwe",
     "allTeamChannel": "Ikipe Yose (Rusange)",
-    "directToMember": "Bwite: {{name}}"
+    "directToMember": "Bwite: {{name}}",
+    "writingBadge": "Arandika…",
+    "writingIdle": "Ikimenyetso cyo kwandika kirakora",
+    "readSummary": "{{read}} / {{total}} byasomwe",
+    "readBy": "Byasomwe na {{name}}",
+    "userWriting": "{{name}} arimo kwandika…",
+    "twoUsersWriting": "{{name1}} na {{name2}} barimo kwandika…",
+    "manyUsersWriting": "Abakozi {{count}} barimo kwandika…",
+    "colleagueFallback": "Umukozi",
+    "openChatLink": "Ikiganiro cy’Ikipe",
+    "dateFilterAria": "Yungurura imirimo n’amatangazo ku matariki",
+    "statusFilterAria": "Yungurura imirimo ku mimerere",
+    "allStatuses": "Imimerere yose",
+    "presetAll": "Amatariki yose",
+    "presetToday": "Uyu munsi",
+    "preset7d": "Iminsi 7",
+    "preset30d": "Iminsi 30",
+    "presetCustom": "Hitamo",
+    "noFilteredTasks": "Nta murimo uhuye n’amatariki cyangwa imimerere wahisemo.",
+    "noFilteredAnnouncements": "Nta tangazo riri mu matariki wahisemo."
   },
   "ads": {
     "title": "Amashusho yo Kwamamaza Ubucuruzi",
@@ -2675,6 +2789,7 @@
     "tabPlans": "Ibiciro & Ibipimo",
     "tabSupport": "Ubufasha & Ubutumwa",
     "tabDiagnostics": "Igenzura mu Gihe Nyacyo",
+    "tabSeeder": "Amakuru y'Igerageza",
     "tabSettings": "Igenamiterere ry’Urubuga",
     "tabCredentials": "Uburenganzira PSA",
     "catSuperAdmin": "PSA",
@@ -2912,10 +3027,62 @@
     "allowBizOnboardingLabel": "Emerera ibigo bishya gusaba kwiyandikisha",
     "autoBackupLabel": "Koresha ububiko bw'amakuru bwikora (Auto Backup)",
     "maintenanceModeLabel": "Fungura Uburyo bwo Gusana Sisitemu (Maintenance)",
-    "maintenanceMsgLabel": "Ubutumwa bugaragarira abakoresha mu gihe cyo gusana"
+    "maintenanceMsgLabel": "Ubutumwa bugaragarira abakoresha mu gihe cyo gusana",
+    "seederLoading": "Gupakira imiterere y'amakuru y'igerageza...",
+    "seederHeading": "Igenzura ry'Amakuru y'Igerageza (Test Seeder)",
+    "seederDesc": "Shyiramo, uvugurure, ugenzure cyangwa usibe neza ibigo by'igerageza, konti, ubucuruzi bwa POS, komande, imyanya y'akazi n'ubutumwa bw'ubufasha.",
+    "seederStateSeeded": "Birahari",
+    "seederStatePurged": "Byasibwe",
+    "seederStateEmpty": "Birimo ubusa",
+    "seederLastRun": "Iheruka gukorwa: {{date}} na {{actor}}",
+    "seederSeedNowBtn": "Shyiramo Amakuru y'Igerageza",
+    "seederTopUpBtn": "Ongera ibibura",
+    "seederResetReseedBtn": "Subiramo Ushyiremo Bushya",
+    "seederRunningBtn": "Birimo gukorwa...",
+    "seederPurgeBtn": "Siba Amakuru y'Igerageza",
+    "seederConfirmPurgeBtn": "Emeza Gusiba",
+    "seederAutoBootstrapLabel": "Shyiramo amakuru y'igerageza mu buryo bwikora igihe nta kigo kiraboneka muri sisitemu",
+    "seederPacksTitle": "Ibyiciro by'Amakuru y'Igerageza byo Gushyiramo",
+    "seederPackBusinessesTitle": "Ibigo, Amashami n'Ibicuruzwa",
+    "seederPackBusinessesDesc": "Ibigo 3 by'igerageza mu Rwanda, amashami, amatsinda y'ibicuruzwa, abaranguzi n'ibiri mu bubiko.",
+    "seederPackAccountsTitle": "Konti z'Abakozi n'Abakiriya b'Igerageza",
+    "seederPackAccountsDesc": "Abayobozi b'ibigo, abakasiye, abacungamutungo n'abakiriya bemejwe (@demo.biztrade.africa).",
+    "seederPackCommerceTitle": "Ubucuruzi bwa POS, Komande, Imari n'Imirimo",
+    "seederPackCommerceDesc": "Inyemezabuguzi za POS, ubwishyu bwa MoMo, komande z'abakiriya, ibyakoreshejwe n'imirimo.",
+    "seederPackRecruitmentTitle": "Imyanya y'Akazi n'Ubusabe bw'Igerageza",
+    "seederPackRecruitmentDesc": "Imyanya y'akazi yatangajwe hamwe n'imyirondoro y'abifuza akazi.",
+    "seederPackSupportTitle": "Ubutumwa bw'Ubufasha & Ibibazo",
+    "seederPackSupportDesc": "Ingero z'ubutumwa bw'ubufasha n'ibibazo bisuzumwa na Super Admin.",
+    "seederKpiBusinesses": "Ibigo by'Igerageza",
+    "seederKpiUsers": "Konti z'Igerageza",
+    "seederKpiProducts": "Ibicuruzwa",
+    "seederKpiSales": "Ibyagurishijwe POS",
+    "seederKpiOrders": "Komande",
+    "seederKpiVacancies": "Akazi",
+    "seederKpiSupport": "Ubufasha & Ibibazo",
+    "seederBusinessesTitle": "Ibigo by'Igerageza Byashyizwemo ({{count}})",
+    "seederNoBusinesses": "Nta bigo by'igerageza birimo ubu. Kanda \"Shyiramo Amakuru y'Igerageza\" hejuru.",
+    "seederAccountsTitle": "Konti zo Kwinjiriraho mu Igerageza ({{count}})",
+    "seederAccountsDesc": "Koresha imwe muri izi konti zemejwe kugira ngo ugerageze uburyo bunyuranye bwa sisitemu.",
+    "seederNoAccounts": "Nta konti z'igerageza zihari ubu.",
+    "seederPasswordLabel": "Ijambobanga ry'Igerageza",
+    "seederCopyLogin": "Koporora Imeri",
+    "seederCopyEmailBtn": "Koporora Imeri",
+    "seederRunSuccess": "Amakuru y'igerageza yashyizwemo neza.",
+    "seederPurgeSuccess": "Amakuru yose y'igerageza yasibwe neza.",
+    "seederConfigSaved": "Igenamiterere ry'amakuru y'igerageza ryabitswe.",
+    "supportPhoneCountryHint": "Hitamo kode y'igihugu kuri nimero y'ubufasha ya porogaramu ku isi yose.",
+    "supportPhoneOnWhatsapp": "Nimero y'ubufasha iri kuri WhatsApp",
+    "supportPhoneWhatsappPreview": "Yemejwe — buto ya WhatsApp igaragara ahari amakuru y'itumanaho.",
+    "supportPhoneWhatsappHidden": "Yahagaritswe — buto ya WhatsApp ihishwa mu itumanaho rusange."
+  },
+  "phone": {
+    "countrySelectLabel": "Kode y'igihugu"
   },
   "whatsapp": {
     "chatOnWhatsApp": "Ganira kuri WhatsApp",
+    "chatWithSupport": "Ubufasha kuri WhatsApp",
+    "appContactDesc": "Vugana n'itsinda ryacu ry'ubufasha",
     "availableOnRegisteredPhone": "Nimero yanjye yiyandikishije iraboneka kuri WhatsApp",
     "businessPhoneOnWhatsapp": "Telefoni y’ubucuruzi yiyandikishije iraboneka kuri WhatsApp",
     "contactButton": "WhatsApp",
@@ -3033,5 +3200,94 @@
     "closeTitle": "Funga idirishya rifunguye",
     "closeDesc": "Funga amadirishya y’inama, urutonde rw’ishakisha n’ibindi.",
     "footerTip": "Inama: Kanda / igihe icyo ari cyo cyose kugira ngo ufungure iri buyobozi."
+  },
+  "branchOverview": {
+    "title": "Incamake y'Amashami",
+    "liveLabel": "ako kanya",
+    "subtitle": "Ibicuruzwa byagurishijwe uyu munsi, ibishira mu bubiko, n'aho abakozi bari ku murimo kuri buri shami.",
+    "filterAria": "Shungura amashami",
+    "filterAll": "Yose ({{count}})",
+    "filterActiveShifts": "Abari ku murimo",
+    "filterLowStock": "Ibishira mu bubiko",
+    "totalDailySales": "Igiteranyo cy'Uyu Munsi",
+    "txCount": "Ibyaguzwe {{count}} uyu munsi",
+    "todayLabel": "Byarangiye uyu munsi",
+    "totalLowStock": "Ibiburira ku Bubiko Buke",
+    "branchesMonitored": "Amashami {{count}} akurikiranwa",
+    "reorderThreshold": "Bigeze cyangwa biri munsi y'urugero",
+    "activeCashierShifts": "Abakira Abakiliya Bariho",
+    "branchesActive": "Amashami {{active}} / {{total}} akora",
+    "liveRegisters": "Amasanduku afunguye",
+    "shiftStatusActive": "Igihe cy'Akazi Gikora",
+    "shiftStatusIdle": "Ntigikora",
+    "dailySales": "Ibyacurujwe uyu munsi",
+    "lowStockCount": "Ibishira mu bubiko",
+    "allStocked": "Byose {{total}} bihagije",
+    "outOfTotal": "{{out}} byashize · {{total}} SKU",
+    "cashierShiftLabel": "Imiterere y'Abakira Abakiliya",
+    "staffRatio": "{{active}} bariho / {{staff}} abakozi",
+    "noOpenRegister": "Nta sanduku ifunguye ubu",
+    "openPosLink": "Fungura POS",
+    "checkStockLink": "Ububiko",
+    "emptyFiltered": "Nta shami rihuye n'ibyo wahisemo.",
+    "chartTitle": "Igereranya ry'igurisha ry'uyu munsi ku mashami",
+    "chartLegendActive": "Isanduku ifunguye",
+    "chartLegendIdle": "Nta sanduku ifunguye",
+    "txLabel": "Ibikorwa",
+    "dateFilterAria": "Yungurura ibicuruzwa by’amashami ku matariki",
+    "presetToday": "Uyu munsi",
+    "presetYesterday": "Ejo",
+    "preset7d": "Iminsi 7",
+    "preset30d": "Iminsi 30",
+    "presetCustom": "Hitamo",
+    "totalPeriodSales": "Ibyagurishijwe mu gihe wahisemo",
+    "periodSales": "Ibyagurishijwe (igihe)",
+    "txCountPeriod": "ibikorwa {{count}}",
+    "chartTitlePeriod": "Igereranya ry’ibicuruzwa (igihe wahisemo)"
+  },
+  "productsPublic": {
+    "homeEyebrow": "ISOKO RY'ABAKILIYA",
+    "homeSectionTitle": "Ibicuruzwa Byiteguye Gutumizwa",
+    "homeSectionDesc": "Reba amafoto y'ibicuruzwa, umubare usigaye mu bubiko, n'ibiciro byizewe mu maduka.",
+    "browseAllCta": "Reba Ibicuruzwa Byose",
+    "pageTitle": "Isoko ry'Ibicuruzwa ku Bakiliya",
+    "pageSubtitle": "Shakisha ibicuruzwa {{count}} byizewe bifite amafoto n'ibiciro byako kanya.",
+    "searchPlaceholder": "Shakisha igicuruzwa, SKU, icyiciro...",
+    "allStores": "Amaduka Yose Yizewe",
+    "sortPriceLowHigh": "Igiciro: Gito kujya hejuru",
+    "sortPriceHighLow": "Igiciro: Kinini kujya hasi",
+    "inStockOnly": "Ibihari mu bubiko gusa",
+    "emptyTitle": "Nta bicuruzwa byabonetse",
+    "emptyDesc": "Gerageza gukuraho ibiyungurura cyangwa wandike irindi zina."
+  },
+  "messages": {
+    "title": "Ubutumwa n’Ikiganiro cy’Ikipe",
+    "subtitle": "Ubutumwa bw’ikipe bwihuta bufite ibimenyetso byo kwandika, gusomwa, n’iyungurura ry’amatariki.",
+    "goToTasks": "Imirimo",
+    "conversationCount": "Ubutumwa {{count}}",
+    "dateFilterAria": "Yungurura ubutumwa ku matariki",
+    "presetAll": "Bwose",
+    "presetToday": "Uyu munsi",
+    "presetYesterday": "Ejo",
+    "preset7d": "Iminsi 7",
+    "preset30d": "Iminsi 30",
+    "presetCustom": "Hitamo",
+    "dateFrom": "Kuva",
+    "dateTo": "Kugeza",
+    "searchPlaceholder": "Shakisha ubutumwa cyangwa uwabwohereje...",
+    "clearSearch": "Siba ishakisha",
+    "channelFilterAria": "Yungurura ku murongo cyangwa mugenzi wawe",
+    "filterAllChannels": "Imirongo yose",
+    "filterGeneralOnly": "Umurongo rusange",
+    "readFilterAria": "Yungurura ku mimerere yo gusomwa",
+    "readAll": "Imimerere yose",
+    "readOnly": "Bwasomwe",
+    "unreadOnly": "Butarasomwa",
+    "emptyFiltered": "Nta butumwa buhuye n’ibyo wayunguruyeho.",
+    "dayToday": "Uyu munsi",
+    "dayYesterday": "Ejo",
+    "youLabel": "Wowe",
+    "recipientAria": "Hitamo uwoherereza ubutumwa",
+    "sendButton": "Ohereza"
   }
 }

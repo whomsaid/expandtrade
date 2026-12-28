@@ -181,7 +181,7 @@ router.get('/app/search', authenticate, requireBusiness, async (req, res, next) 
     const [products, customers, sales, orders, suppliers, tasks] = await Promise.all([
       hasPerm('products.view')
         ? query(
-            `SELECT p.id, p.name, p.sku, p.barcode, p.selling_price, p.status,
+            `SELECT p.id, p.name, p.sku, p.barcode, p.selling_price, p.status, p.image_url,
                     c.name AS category_name
              FROM products p
              LEFT JOIN categories c ON c.id = p.category_id

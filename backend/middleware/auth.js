@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { execute, queryOne } from '../config/db.js';
 
-const SESSION_CACHE_TTL_MS = 15_000;
+const SESSION_CACHE_TTL_MS = 30_000;
 const REVOKED_JTI_TTL_MS = 15 * 60 * 1000;
 const sessionAuthCache = new Map();
 const revokedJtiMap = new Map();
